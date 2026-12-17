@@ -436,6 +436,8 @@ main{padding-bottom:110px!important}
 }
 .journal.jsel .jrow{grid-template-columns:20px 10px minmax(0,1fr) auto}
 .toast{bottom:calc(100px + env(safe-area-inset-bottom))!important}
+button,select,input,summary{touch-action:manipulation}
+.menu .ver{font-size:11px;color:var(--muted);text-align:center;padding:10px 0 2px}
 
 </style>
 </head>
@@ -1146,6 +1148,7 @@ let lastDay = null;
 setInterval(() => { if (U.ready && S) { const t = today(); if (lastDay && t !== lastDay) { if (materialiser()) render(); } lastDay = t; } }, 60000);
 let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (U.ready && ['today', 'stats'].includes(U.tab)) render(); }, 200); });
 
+const APP_VERSION = '5 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1172,7 +1175,7 @@ function render() {
 function openMore() {
   const items = [['stats', 'Statistiques', 'nav_ana', 'Tuiles, catégories, tableau croisé'], ['charges', 'Charges fixes', 'repete', 'Paiements qui se répètent'], ['reglages', 'Réglages', 'nav_set', 'Solde, catégories, tuiles, code'],
     ['export', 'Exporter une sauvegarde', 'telecharger', R().derniereSauvegarde ? 'Dernière : ' + fmtD(R().derniereSauvegarde) : 'Aucune pour l\'instant'], ['theme', theme() === 'nuit' ? 'Mode jour' : 'Mode nuit', theme() === 'nuit' ? 'soleil' : 'lune', ''], ['lock', 'Verrouiller', 'cadenas', '']];
-  const m = openModal({ title: 'Menu', cls: 'narrow sheet', body: '<div class="menu">' + items.map(([k, l, ic, s]) => '<button data-k="' + k + '">' + uiIcon(ic) + '<span><b>' + l + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</span></button>').join('') + '</div>' });
+  const m = openModal({ title: 'Menu', cls: 'narrow sheet', body: '<div class="menu">' + items.map(([k, l, ic, s]) => '<button data-k="' + k + '">' + uiIcon(ic) + '<span><b>' + l + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</span></button>').join('') + '<div class="ver">Version ' + APP_VERSION + '</div></div>' });
   $$('.menu button', m.el).forEach(b => b.onclick = () => { const k = b.dataset.k; m.close();
     if (SUB[k]) goTab(k); else if (k === 'export') { exportBackup(); render(); } else if (k === 'theme') toggleTheme(); else if (k === 'lock') lock(); });
 }
@@ -2033,7 +2036,7 @@ function openQuick(preset = {}) {
       (st.kind === 'virement' ? '<div class="seg qkind" style="margin-top:6px">' + [['sortie', 'Sortie du compte'], ['entree', 'Entrée sur le compte']].map(([k, l]) => '<button data-sens="' + k + '" class="' + (st.sens === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' : '') +
       '<div class="qamount"><input type="number" id="q-mt" inputmode="decimal" step="0.05" min="0" placeholder="0.00" value="' + esc(st.montant) + '" aria-label="Montant"><span>CHF</span></div>' +
       '<label class="qdate">' + svgIcon('calendrier') + '<input type="date" id="q-date" value="' + st.date + '"><span id="q-dl">' + (st.date === today() ? 'Aujourd\'hui' : fut ? 'À venir' : 'Passé') + '</span></label>' +
-      '<div class="qcats">' + shownFav.map(c => '<button data-c="' + c.id + '" class="' + (st.cat === c.id ? 'on' : '') + '"><i style="background:' + c.couleur + '"></i>' + esc(c.nom) + '</button>').join('') + '</div>' +
+      '<div class="qcats">' + shownFav.map(c => '<button type="button" data-c="' + c.id + '" class="' + (st.cat === c.id ? 'on' : '') + '"><i style="background:' + c.couleur + '"></i>' + esc(c.nom) + '</button>').join('') + '</div>' +
       (favs.length > 8 ? '<select id="q-other"><option value="">Autre catégorie…</option>' + favs.slice(8).map(c => '<option value="' + c.id + '"' + (st.cat === c.id ? ' selected' : '') + '>' + esc(c.nom) + '</option>').join('') + '</select>' : '') +
       '<div class="qrep"><span>' + uiIcon('repete') + 'Répéter</span><div class="seg">' + REP.map(([k, l]) => '<button data-r="' + k + '" class="' + (st.rep === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
       (st.rep !== 'non' ? '<div class="qrep2"><label class="f">Jusqu\'au (facultatif)<input type="date" id="q-fin" value="' + st.fin + '"></label>' +
@@ -2047,24 +2050,30 @@ function openQuick(preset = {}) {
       '<label class="f">Note<input type="text" id="q-note" value="' + esc(st.note) + '"></label></details>';
     $$('[data-k]', box).forEach(x => x.onclick = () => { read(); st.kind = x.dataset.k; if (!st.touchedCat) st.cat = ''; draw(); });
     $$('[data-sens]', box).forEach(x => x.onclick = () => { read(); st.sens = x.dataset.sens; draw(); });
-    $$('[data-c]', box).forEach(x => x.onclick = () => { read(); st.cat = x.dataset.c; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); draw(); });
-    if ($('#q-other', box)) $('#q-other', box).onchange = e => { read(); if (e.target.value) { st.cat = e.target.value; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); } draw(); };
+    $$('[data-c]', box).forEach(x => x.onclick = ev => { ev.preventDefault(); read(); st.cat = x.dataset.c; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); pickCat(); });
+    if ($('#q-other', box)) $('#q-other', box).onchange = e => { read(); if (e.target.value) { st.cat = e.target.value; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); } pickCat(); };
     $$('[data-r]', box).forEach(x => x.onclick = () => { read(); st.rep = x.dataset.r; if (st.rep === 'mois' && st.kind === 'revenu' && isSalaryCat(st.cat)) st.paie = true; draw(); });
     $('#q-date', box).onchange = () => { const v = $('#q-date', box).value; if (!okDate(v)) return; st.date = v; $('#q-dl', box).textContent = v === today() ? 'Aujourd\'hui' : v > today() ? 'À venir' : 'Passé'; };
     $('.qmore', box).ontoggle = e => { st.more = e.target.open; };
     let tm; $('#q-lib', box).oninput = () => { clearTimeout(tm); tm = setTimeout(() => { read(); sugg(); }, 250); };
     bindTilePicker(box, st.postes, () => { st.touchedTiles = true; });
-    if (!st.montant) setTimeout(() => { const i = $('#q-mt', box); i && i.focus(); }, 60);
+  }
+  // sélection d'une catégorie sans redessiner le formulaire (le clavier ne se rouvre pas)
+  function pickCat() {
+    const a = document.activeElement; if (a && a.id === 'q-mt') a.blur();
+    $$('.qcats [data-c]', box).forEach(x => x.classList.toggle('on', x.dataset.c === st.cat));
+    const o = $('#q-other', box); if (o) o.value = $$('.qcats [data-c]', box).some(x => x.dataset.c === st.cat) ? '' : st.cat;
+    $$('.tilepick button', box).forEach(x => x.classList.toggle('on', st.postes.has(x.dataset.p)));
+    const pv = $('#q-paie', box); if (pv && st.rep === 'mois' && isSalaryCat(st.cat) && !pv.checked) { pv.checked = true; st.paie = true; }
   }
   function autoTiles() { st.postes.clear(); for (const p of S.postes) if ((p.regles.categories || []).includes(st.cat)) st.postes.add(p.id); }
   function sugg() {
     const s = suggest(st.lib, ''), el = $('#q-sugg', box); if (!el) return;
     if (!s) { el.innerHTML = ''; return; }
     const c = s.categorie && cat(s.categorie), fits = c && types().includes(c.type);
-    if (fits && !st.touchedCat) { st.cat = s.categorie; $$('[data-c]', box).forEach(x => x.classList.toggle('on', x.dataset.c === st.cat)); }
+    if (fits && !st.touchedCat) { st.cat = s.categorie; if (!$$('.qcats [data-c]', box).some(x => x.dataset.c === st.cat) && !$('#q-other', box)) { read(); draw(); } else pickCat(); }
     if (!st.touchedTiles && s.postes.length) { s.postes.forEach(p => st.postes.add(p)); $$('.tilepick button', box).forEach(x => x.classList.toggle('on', st.postes.has(x.dataset.p))); }
     el.innerHTML = '<div class="suggest" style="margin:8px 0 0">' + uiIcon('info') + '<span>' + (c ? esc(c.nom) : '') + (s.postes.length ? (c ? ' · ' : '') + s.postes.map(p => esc(poste(p).nom)).join(', ') : '') + '</span></div>';
-    if (fits && !st.touchedCat && !$$('[data-c]', box).some(x => x.dataset.c === st.cat)) { read(); draw(); }
   }
   function read() {
     const g = s => $(s, box); if (!g('#q-mt')) return;
@@ -2073,6 +2082,7 @@ function openQuick(preset = {}) {
     if (g('#q-fin')) st.fin = g('#q-fin').value; if (g('#q-paie')) st.paie = g('#q-paie').checked; if (g('#q-remb')) st.remb = g('#q-remb').checked;
   }
   draw();
+  if (!st.montant) setTimeout(() => { const i = $('#q-mt', box); i && i.focus(); }, 80);
   $('#q-save', m.el).onclick = () => {
     read();
     const mt = parseFloat(String(st.montant).replace(',', '.'));

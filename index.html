@@ -511,6 +511,11 @@ html[data-theme="nuit"] nav.tabs button.on{background:#F4FBFA;color:#0B1F33;box-
 html[data-theme="nuit"] .morebtn{background:#071423;border-color:rgba(255,255,255,.28);color:#F4FBFA}
 html:not([data-theme="nuit"]) nav.tabs{border:1px solid var(--line)}
 html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBFA;box-shadow:inset 0 -4px 0 var(--turq)}
+.sgn{display:flex;flex-direction:column;gap:6px}.sgn .seg{display:flex}.sgn .seg button{flex:1}
+#s-sg button.on[data-sg="-1"]{color:var(--danger)}
+.frow.one{grid-template-columns:minmax(0,1fr)!important}
+@media (min-width:721px){.frow.one{grid-template-columns:2fr 1fr 1fr!important}}
+.sgn .seg button{white-space:nowrap}
 
 </style>
 </head>
@@ -1240,7 +1245,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '8 · 17.12.2026';
+const APP_VERSION = '9 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1847,7 +1852,7 @@ function renderAnalyse(main) {
   const P = U.pivot, t = today();
   const opt = (o, v, empty) => (empty ? '<option value="">' + empty + '</option>' : '') + Object.entries(o).map(([k, l]) => '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + (l.l || l) + '</option>').join('');
   const ms = (id, label, items, sel) => '<details class="ms" id="' + id + '"><summary>' + label + ' : ' + (sel.length ? sel.length + ' choisie(s)' : 'toutes') + '</summary><div class="pop"><p style="margin:0 0 6px"><button class="btn ghost small" data-clear>Tout désélectionner</button></p>' + items.map(([k, l]) => '<label><input type="checkbox" value="' + k + '"' + (sel.includes(k) ? ' checked' : '') + '>' + esc(l) + '</label>').join('') + '</div></details>';
-  let h = '<div class="card-h"><h2 style="font-size:20px">Analyse</h2><span class="small muted">tableau croisé de vos opérations</span></div>' +
+  let h = 
     '<div class="presets"><span class="lbl" style="align-self:center;margin-right:4px">Vues prêtes</span>' + PRESETS.map(([l], i) => '<button class="btn small" data-pre="' + i + '">' + l + '</button>').join('') + '</div>' +
     '<div class="card" style="margin-bottom:14px"><div class="pv-ctrl">' +
     '<label class="f">Lignes<select id="pr">' + opt(DIMS, P.rows) + '</select></label><label class="f">Colonnes<select id="pc">' + opt(DIMS, P.cols, '(aucune)') + '</select></label>' +
@@ -1901,9 +1906,9 @@ function renderAnalyse(main) {
 function renderReglages(main) {
   const r = R(), t = today(), ref = r.solde;
   const sec = (title, body, cls) => '<div class="card ' + (cls || '') + '"><div class="card-h"><h2>' + title + '</h2></div>' + body + '</div>';
-  let h = '<div class="card-h"><h2 style="font-size:20px">Réglages</h2></div><div class="set-grid">';
+  let h = '<div class="set-grid">';
   h += sec('Solde du compte', '<p class="small muted" style="margin:0 0 10px">Indiquez le montant actuel de votre compte (relevé ou e-banking) et sa date. Le solde de chaque jour, passé et futur, est recalculé à partir de ce point avec les opérations du compte choisi.</p>' +
-    '<div class="frow"><label class="f">Montant (CHF)<input type="number" step="0.01" id="s-mt" value="' + ref.montant + '"></label><label class="f">Date<input type="date" id="s-date" max="' + t + '" value="' + ref.date + '"></label><label class="f">Compte<select id="s-cpt">' + compteOptions(ref.compte) + '</select></label></div>' +
+    '<div class="frow one"><label class="f">Montant (CHF)<span class="sgn"><span class="seg" id="s-sg"><button type="button" data-sg="1" class="' + (ref.montant < 0 ? '' : 'on') + '">+ Positif</button><button type="button" data-sg="-1" class="' + (ref.montant < 0 ? 'on' : '') + '">− Négatif</button></span><input type="text" inputmode="decimal" id="s-mt" value="' + Math.abs(ref.montant).toFixed(2) + '" autocomplete="off"></span></label><label class="f">Date<input type="date" id="s-date" max="' + t + '" value="' + ref.date + '"></label><label class="f">Compte<select id="s-cpt">' + compteOptions(ref.compte) + '</select></label></div>' +
     '<p style="display:flex;gap:10px;align-items:center;margin:0"><button class="btn-main" id="s-save">Enregistrer le solde</button><span class="small muted">Solde calculé aujourd\'hui : <b class="num">' + fmtM(soldeAu(t), { chf: true }) + '</b></span></p>' +
     '<p class="small muted" style="margin:10px 0 0">Les opérations de la même date saisies après l\'enregistrement du solde s\'y ajoutent ; celles d\'avant y sont déjà comprises.</p>');
   h += sec('Mois budgétaire', '<p style="margin:0 0 10px"><label class="check"><input type="radio" name="mb" value="paie"' + (r.mois === 'paie' ? ' checked' : '') + '> D\'un jour de paie au suivant</label>&nbsp;&nbsp;&nbsp;<label class="check"><input type="radio" name="mb" value="civil"' + (r.mois === 'civil' ? ' checked' : '') + '> Mois civil</label></p>' +
@@ -1925,7 +1930,8 @@ function renderReglages(main) {
   h += '</div><p class="small muted" style="text-align:center;margin-top:20px">Contrôle des données : ' + S.operations.length + ' opérations · 2026 : revenus ' + fmtM(controle().revenus2026) + ', dépenses ' + fmtM(controle().depenses2026) + ' · solde au 30.11.2025 : ' + fmtM(controle().solde_30_11_2025) + '</p>';
   main.innerHTML = h;
 
-  $('#s-save').onclick = () => { const mt = parseFloat($('#s-mt').value), d = $('#s-date').value; if (isNaN(mt) || !okDate(d)) return toast('Montant et date valides requis.'); if (d > t) return toast('La date ne peut pas être dans le futur.'); r.solde = { compte: $('#s-cpt').value, montant: round2(mt), date: d, saisi: Date.now() }; save(); render(); toast('Solde enregistré : ' + fmtM(mt, { chf: true }) + ' au ' + fmtD(d) + '.'); };
+  $$('#s-sg button').forEach(b => b.onclick = () => $$('#s-sg button').forEach(x => x.classList.toggle('on', x === b)));
+  $('#s-save').onclick = () => { const raw = $('#s-mt').value.replace(/[\s'’]/g, '').replace(',', '.').replace('−', '-'); const neg = raw.startsWith('-') || $('#s-sg button.on').dataset.sg === '-1'; const mt = (neg ? -1 : 1) * Math.abs(parseFloat(raw)), d = $('#s-date').value; if (isNaN(mt) || !okDate(d)) return toast('Montant et date valides requis.'); if (d > t) return toast('La date ne peut pas être dans le futur.'); r.solde = { compte: $('#s-cpt').value, montant: round2(mt), date: d, saisi: Date.now() }; save(); render(); toast('Solde enregistré : ' + fmtM(mt, { chf: true }) + ' au ' + fmtD(d) + '.'); };
   const setR = (k, v) => { r[k] = v; save(); render(); };
   $$('input[name=mb]').forEach(i => i.onchange = () => setR('mois', i.value));
   $('#m-j').onchange = e => { const v = Math.min(31, Math.max(1, +e.target.value || 26)); setR('jourPaie', v); };

@@ -551,6 +551,9 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 .mm-year{stroke:var(--muted);stroke-width:1;opacity:.45}
 .mm-tick{stroke:var(--muted);opacity:.6}
 .mm-t{font-size:11px;font-weight:600}
+.qhb{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2)}
+.qhb input{margin-top:3px}.qhb span{display:flex;flex-direction:column}.qhb small{color:var(--muted);font-size:13px;font-weight:400}
+.qhbtiles{margin:0 0 12px}
 
 </style>
 </head>
@@ -878,14 +881,14 @@ function inRef(e, ref) { return e.date < ref.date || (e.date === ref.date && !(e
 function soldeAu(J, evts) {
   const ref = R().solde; let b = ref.montant;
   for (const e of evts || evenements(J > today() ? J : today())) {
-    if (e.compte !== ref.compte) continue;
+    if (e.compte !== ref.compte || e.hb) continue;
     if (inRef(e, ref)) { if (e.date > J) b -= e.montant; } else if (e.date <= J) b += e.montant;
   }
   return round2(b);
 }
 function serieSolde(from, to) {
   return cache('serie' + from + to, () => {
-    const ref = R().solde, ev = evenements(to > today() ? to : today()).filter(e => e.compte === ref.compte);
+    const ref = R().solde, ev = evenements(to > today() ? to : today()).filter(e => e.compte === ref.compte && !e.hb);
     const byDay = new Map(); for (const e of ev) { if (e.date < from || e.date > to) continue; if (!byDay.has(e.date)) byDay.set(e.date, []); byDay.get(e.date).push(e); }
     let b = soldeAu(addDays(from, -1), ev); const out = [];
     for (let d = from; d <= to; d = addDays(d, 1)) { const ops = byDay.get(d) || []; for (const o of ops) b += o.montant; b = round2(b); out.push({ d, b, ops }); }
@@ -951,7 +954,7 @@ function opsIn(from, to, { future = false } = {}) {
 }
 const depense = o => o.type === 'depense' ? -o.montant : 0;
 function totaux(list) {
-  let dep = 0, rev = 0; for (const o of list) { if (o.type === 'depense') dep -= o.montant; else if (o.type === 'revenu') rev += o.montant; }
+  let dep = 0, rev = 0; for (const o of list) { if (o.hb) continue; if (o.type === 'depense') dep -= o.montant; else if (o.type === 'revenu') rev += o.montant; }
   return { dep: round2(dep), rev: round2(rev), res: round2(rev - dep) };
 }
 function tileOps(id, list) { return list.filter(o => (o.postes || []).includes(id)); }
@@ -1163,8 +1166,8 @@ function download(name, text, type) {
 }
 function csv(rows) { return '﻿' + rows.map(r => r.map(v => { const s = typeof v === 'number' ? String(round2(v)) : String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(';')).join('\r\n'); }
 function opsCsv(list) {
-  return csv([['Date', 'Libellé', 'Commerçant', 'Montant', 'Type', 'Catégorie', 'Tuiles', 'Compte', 'Statut', 'Remboursement', 'Note']].concat(
-    list.map(o => [fmtD(o.date), o.libelle, o.commercant, o.montant, o.type, catNom(o.categorie), (o.postes || []).map(p => (poste(p) || { nom: p }).nom).join(', '), compteNom(o.compte), (o.virtual || o.statut === 'avenir') ? 'à venir' : 'payée', o.remboursement ? 'oui' : '', o.note || ''])));
+  return csv([['Date', 'Libellé', 'Commerçant', 'Montant', 'Type', 'Catégorie', 'Tuiles', 'Compte', 'Statut', 'Remboursement', 'Hors budget', 'Note']].concat(
+    list.map(o => [fmtD(o.date), o.libelle, o.commercant, o.montant, o.type, catNom(o.categorie), (o.postes || []).map(p => (poste(p) || { nom: p }).nom).join(', '), compteNom(o.compte), (o.virtual || o.statut === 'avenir') ? 'à venir' : 'payée', o.remboursement ? 'oui' : '', o.hb ? 'oui' : '', o.note || ''])));
 }
 function exportBackup() {
   R().derniereSauvegarde = today(); save();
@@ -1282,7 +1285,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '13 · 17.12.2026';
+const APP_VERSION = '14 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1342,7 +1345,7 @@ function openOpForm({ op, kind, preset = {} }) {
     kind, date: ex ? ex.date : (preset.date || (kind === 'facture' ? addMonths(today(), 1) : today())), montant: ex ? Math.abs(ex.montant) : (preset.montant || ''),
     libelle: ex ? ex.libelle : (preset.libelle || ''), commercant: ex ? ex.commercant : '', categorie: ex ? ex.categorie : (preset.categorie || ''),
     compte: ex ? ex.compte : R().solde.compte, postes: new Set(ex ? ex.postes : (preset.postes || [])), remb: ex ? ex.remboursement || (ex.type === 'depense' && ex.montant > 0) : false,
-    sens: ex && ex.montant > 0 ? 'entree' : 'sortie', note: ex ? ex.note || '' : '', touchedCat: !!ex || !!preset.categorie, touchedTiles: !!ex || !!(preset.postes && preset.postes.length)
+    sens: ex && ex.montant > 0 ? 'entree' : 'sortie', note: ex ? ex.note || '' : '', hb: ex ? !!ex.hb : !!preset.hb, touchedCat: !!ex || !!preset.categorie, touchedTiles: !!ex || !!(preset.postes && preset.postes.length)
   };
   if (isNew && !st.categorie && st.postes.size) { // catégorie la plus probable pour la tuile
     const cnt = {}; for (const id of st.postes) { const p = poste(id); if (!p) continue; (p.regles.categories || []).forEach(c => cnt[c] = (cnt[c] || 0) + 100); S.operations.forEach(o => { if ((o.postes || []).includes(id) && o.type === 'depense') cnt[o.categorie] = (cnt[o.categorie] || 0) + 1; }); }
@@ -1366,6 +1369,7 @@ function openOpForm({ op, kind, preset = {} }) {
       '<div id="sugg"></div>' +
       '<div class="frow"><label class="f">Catégorie<select id="f-cat">' + catOptions(types(), st.categorie) + '</select></label><label class="f">Compte<select id="f-cpt">' + compteOptions(st.compte) + '</select></label></div>' +
       (st.kind === 'depense' || st.kind === 'facture' ? '<p style="margin:0 0 12px"><label class="check"><input type="checkbox" id="f-remb"' + (st.remb ? ' checked' : '') + '> Rentrée d\'argent dans cette catégorie (remboursement, décompte, gain)</label></p>' : '') +
+      (st.kind === 'depense' || st.kind === 'facture' ? '<p style="margin:0 0 12px"><label class="check"><input type="checkbox" id="f-hb"' + (st.hb ? ' checked' : '') + '> Hors budget (compte seulement dans les tuiles)</label></p>' : '') +
       '<div class="lbl" style="margin-bottom:6px">Tuiles</div>' + tilePicker(st.postes) +
       '<label class="f" style="margin-top:14px">Note<input type="text" id="f-note" value="' + esc(st.note) + '"></label>' +
       '<p class="small muted" style="margin:10px 0 0" id="f-hint">' + (st.date > today() ? 'Date future : l\'opération sera « à venir » et deviendra « payée » automatiquement le ' + fmtD(st.date) + '.' : 'Opération payée.') + '</p>';
@@ -1381,7 +1385,7 @@ function openOpForm({ op, kind, preset = {} }) {
     const g = id => $(id, box); if (!g('#f-date')) return;
     st.date = g('#f-date').value || st.date; st.montant = g('#f-mt').value; st.libelle = g('#f-lib').value; st.commercant = g('#f-com').value;
     st.categorie = g('#f-cat').value; st.compte = g('#f-cpt').value; st.note = g('#f-note').value;
-    if (g('#f-remb')) st.remb = g('#f-remb').checked; if (g('#f-sens')) st.sens = g('#f-sens').value;
+    if (g('#f-remb')) st.remb = g('#f-remb').checked; if (g('#f-hb')) st.hb = g('#f-hb').checked; if (g('#f-sens')) st.sens = g('#f-sens').value;
   }
   function runSuggest() {
     const s = suggest(st.libelle, st.commercant), el = $('#sugg', box); if (!el) return;
@@ -1410,6 +1414,7 @@ function openOpForm({ op, kind, preset = {} }) {
     const o = ex || { id: newId(), cree: Date.now() };
     Object.assign(o, { date: st.date, montant: round2(sign * mt), type: c.type, categorie: c.id, libelle: st.libelle.trim(), commercant: st.commercant.trim() || guessCommercant(st.libelle),
       compte: st.compte, postes: [...st.postes].filter(id => poste(id)), remboursement: c.type === 'depense' && sign > 0, statut: st.date > today() ? 'avenir' : 'payee', note: st.note.trim() });
+    if (st.hb && c.type === 'depense') o.hb = true; else delete o.hb;
     if (!ex) S.operations.push(o);
     save(); m.close(); render(); toast(ex ? 'Opération modifiée.' : (o.statut === 'avenir' ? 'Opération à venir ajoutée pour le ' + fmtD(o.date) + '.' : 'Opération ajoutée.'));
   };
@@ -1492,7 +1497,7 @@ function openChargeForm(c, preset = {}) {
 function opsTable(list, opts = {}) {
   if (!list.length) return '<div class="empty">Aucune opération.</div>';
   return '<table class="tbl"><thead><tr><th>Date</th><th>Libellé</th><th class="m-hide">Catégorie</th><th class="r">Montant</th>' + (opts.solde ? '<th class="r">Solde après</th>' : '') + '</tr></thead><tbody>' +
-    list.map((o, i) => '<tr class="click' + (o.virtual || o.statut === 'avenir' ? ' future' : '') + '" data-i="' + i + '"><td class="num">' + fmtD(o.date) + '</td><td><div class="lib">' + esc(o.libelle) + '</div>' + (o.virtual || o.statut === 'avenir' ? '<div class="sub">à venir' + (o.virtual ? ' · charge fixe' : '') + '</div>' : '') + '</td><td class="m-hide"><span class="chip"><i style="background:' + catCol(o.categorie) + '"></i>' + esc(catNom(o.categorie)) + '</span></td><td class="r num ' + (o.montant > 0 ? 'pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</td>' + (opts.solde ? '<td class="r num ' + (o._solde < 0 ? 'neg' : '') + '">' + fmtM(o._solde) + '</td>' : '') + '</tr>').join('') +
+    list.map((o, i) => '<tr class="click' + (o.virtual || o.statut === 'avenir' ? ' future' : '') + '" data-i="' + i + '"><td class="num">' + fmtD(o.date) + '</td><td><div class="lib">' + esc(o.libelle) + '</div>' + (o.virtual || o.statut === 'avenir' ? '<div class="sub">à venir' + (o.virtual ? ' · charge fixe' : '') + '</div>' : '') + (o.hb ? '<div class="sub">hors budget</div>' : '') + '</td><td class="m-hide"><span class="chip"><i style="background:' + catCol(o.categorie) + '"></i>' + esc(catNom(o.categorie)) + '</span></td><td class="r num ' + (o.montant > 0 ? 'pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</td>' + (opts.solde ? '<td class="r num ' + (o._solde < 0 ? 'neg' : '') + '">' + fmtM(o._solde) + '</td>' : '') + '</tr>').join('') +
     '</tbody>' + (opts.noTotal ? '' : '<tfoot><tr><td colspan="2">' + list.length + ' op.</td><td class="m-hide"></td><td class="r num">' + fmtM(round2(list.reduce((s, o) => s + o.montant, 0)), { plus: true }) + '</td>' + (opts.solde ? '<td></td>' : '') + '</tr></tfoot>') + '</table>';
 }
 function bindOpsTable(root, list, after) { $$('tr[data-i]', root).forEach(tr => tr.onclick = () => { after && after(); openAny(list[+tr.dataset.i]); }); }
@@ -1512,6 +1517,7 @@ function openTile(id) {
   const elapsedEnd = r.to < t ? r.to : t, months = r.from > t ? 1 : Math.max(daysBetween(r.from, elapsedEnd) + 1, 1) / 30.4375;
   const moy = total / months, an = moy * 12;
   const y12 = tileAmount(tileOps(id, opsIn(addDays(addMonths(t, -12), 1), t)));
+  const allT = tileOps(id, S.operations.filter(o => o.statut === 'payee')), allTot = tileAmount(allT), first = allT.reduce((mn, o) => o.date < mn ? o.date : mn, t), nHb = allT.filter(o => o.hb).length;
   const fut = tileOps(id, evenements(addMonths(t, 12)).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t)).sort((a, b) => a.date < b.date ? -1 : 1);
   // graphique par mois
   let mFrom = r.from.slice(0, 7), mTo = (r.to > t ? t : r.to).slice(0, 7);
@@ -1519,8 +1525,9 @@ function openTile(id) {
   const data = []; for (let k = mFrom; k <= mTo; k = addMonths(k + '-01', 1).slice(0, 7)) { const a = tileAmount(tileOps(id, opsIn(k + '-01', addDays(nextMonth(k + '-01'), -1)))); data.push({ label: moisLabel(k), short: MOISC[+k.slice(5) - 1], k, v: a }); }
   const pastList = paid.slice().sort((a, b) => a.date < b.date ? 1 : -1);
   const m = openModal({ title: '<span style="display:inline-flex;align-items:center;gap:10px"><span class="tile" style="padding:0;border:none;background:none"><span class="pic" style="--c:' + p.couleur + '">' + posteIcon(p) + '</span></span>' + esc(p.nom) + '</span>', cls: 'wide', body:
-    '<div class="period" style="margin-bottom:10px"><span class="lbl">' + esc(r.label) + ' · ' + r.sub + '</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn" id="t-dep">+ Dépense</button><button class="btn" id="t-fact">+ Facture à venir</button></span></div>' +
+    '<div class="period" style="margin-bottom:10px"><span class="lbl">' + esc(r.label) + ' · ' + r.sub + '</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn" id="t-dep">+ Dépense</button><button class="btn" id="t-old">+ Dépense passée</button><button class="btn" id="t-fact">+ Facture à venir</button></span></div>' +
     (p.description ? '<p class="small muted" style="margin:-4px 0 12px">' + esc(p.description) + '</p>' : '') +
+    '<div class="kpi" style="margin-bottom:10px;border-top-color:var(--turq)"><div class="lbl">Coût total depuis le ' + fmtD(first) + '</div><div class="v">' + fmtM(allTot) + ' <small class="muted" style="font-size:14px">CHF</small></div><div class="s">' + allT.length + ' dépense(s)' + (nHb ? ', dont ' + nHb + ' hors budget' : '') + '</div></div>' +
     '<div class="stats"><div class="kpi"><div class="lbl">Total période</div><div class="v">' + fmtM(total) + '</div><div class="s">' + paid.length + ' opération(s)</div></div><div class="kpi"><div class="lbl">Moyenne par mois</div><div class="v">' + fmtM(moy) + '</div><div class="s">sur ' + (Math.round(months * 10) / 10) + ' mois</div></div><div class="kpi"><div class="lbl">Coût annuel au rythme actuel</div><div class="v">' + fmtM(an) + '</div><div class="s">moyenne × 12</div></div><div class="kpi"><div class="lbl">12 derniers mois</div><div class="v">' + fmtM(y12) + '</div><div class="s">au ' + fmtD(t) + '</div></div></div>' +
     '<div class="lbl" style="margin-bottom:4px">Par mois</div><div id="t-chart" class="chart"></div>' +
     '<div class="grid2" style="margin-top:14px"><div><h3 style="margin-bottom:8px">Opérations de la période</h3><div class="scroll" style="max-height:340px" id="t-past">' + opsTable(pastList) + '</div></div><div><h3 style="margin-bottom:8px">À venir (12 mois)</h3><div class="scroll" style="max-height:340px" id="t-fut">' + opsTable(fut) + '</div></div></div>',
@@ -1528,6 +1535,7 @@ function openTile(id) {
   requestAnimationFrame(() => chartBars($('#t-chart', m.el), data, [{ key: 'v', label: 'Montant', color: p.couleur || cssVar('--graph') }], d => openOpsList(p.nom + ' · ' + d.label, tileOps(id, opsIn(d.k + '-01', addDays(nextMonth(d.k + '-01'), -1)))), { h: 170 }));
   bindOpsTable($('#t-past', m.el), pastList, () => m.close()); bindOpsTable($('#t-fut', m.el), fut, () => m.close());
   $('#t-dep', m.el).onclick = () => { m.close(); openQuick({ kind: 'depense', postes: [id] }); };
+  $('#t-old', m.el).onclick = () => { m.close(); openQuick({ kind: 'depense', postes: [id], hb: true, date: addDays(R().solde.date, -1) }); };
   $('#t-fact', m.el).onclick = () => { m.close(); openQuick({ kind: 'depense', postes: [id], date: addMonths(today(), 1) }); };
   $('#t-set', m.el).onclick = () => { m.close(); openTileSettings(p); };
   $('[data-x]', m.el).onclick = () => m.close();
@@ -1604,7 +1612,7 @@ function engagement() {
   const t = today(), b = budgetMonth(t), ref = R().solde, carte = R().catCarte;
   let salaire = 0, dep = 0, vir = 0, fixes = 0, fact = 0;
   for (const o of evenements(b.end > t ? b.end : t)) {
-    if (o.date < b.start || o.date > b.end) continue;
+    if (o.date < b.start || o.date > b.end || o.hb) continue;
     const fut = o.virtual || o.statut === 'avenir';
     if (isSalaryCat(o.categorie) && o.montant > 0) { salaire += o.montant; continue; }
     if (o.categorie === carte) continue;
@@ -1684,7 +1692,7 @@ function renderDash(main) {
 
   // catégories
   const catRows = S.categories.filter(c => c.type === 'depense').map(c => {
-    const l = paid.filter(o => o.categorie === c.id), sp = round2(l.reduce((s, o) => s + depense(o), 0));
+    const l = paid.filter(o => o.categorie === c.id && !o.hb), sp = round2(l.reduce((s, o) => s + depense(o), 0));
     const pf = round2(fut.filter(o => o.categorie === c.id).reduce((s, o) => s + depense(o), 0));
     const bu = budgetFor(c, r, p); return { c, sp, pf, bu, rest: bu == null ? null : round2(bu - sp) };
   }).filter(x => Math.abs(x.sp) > 0.004 || Math.abs(x.pf) > 0.004 || x.bu).sort((a, b) => b.sp - a.sp);
@@ -1716,7 +1724,7 @@ function renderDash(main) {
   $$('#cattbl tr[data-i]').forEach(tr => tr.onclick = () => { const x = catRows[+tr.dataset.i]; openOpsList(x.c.nom + ' · ' + r.label, paid.concat(fut).filter(o => o.categorie === x.c.id)); });
 
   chartSolde($('#ch-solde'), serie, t, q => q.ops.length && openOpsList('Opérations du ' + fmtD(q.d), q.ops));
-  const byCat = new Map(); paid.forEach(o => { if (o.type === 'depense') byCat.set(o.categorie, (byCat.get(o.categorie) || 0) - o.montant); });
+  const byCat = new Map(); paid.forEach(o => { if (o.type === 'depense' && !o.hb) byCat.set(o.categorie, (byCat.get(o.categorie) || 0) - o.montant); });
   let items = [...byCat].map(([k, v]) => ({ k, label: catNom(k), value: round2(v), color: catCol(k) })).filter(x => x.value > 0).sort((a, b) => b.value - a.value);
   if (items.length > 9) { const rest = items.slice(8); items = items.slice(0, 8).concat({ k: rest.map(x => x.k), label: 'Autres (' + rest.length + ')', value: round2(rest.reduce((s, x) => s + x.value, 0)), color: '#adb5bd' }); }
   chartDonut($('#ch-donut'), items, 'CHF dépensés', x => { const ks = [].concat(x.k); openOpsList(x.label + ' · ' + r.label, paid.filter(o => ks.includes(o.categorie))); });
@@ -1865,7 +1873,7 @@ function pvValue(o, scope) {
 function monthsList(from, to) { const out = []; for (let k = from.slice(0, 7); k <= to.slice(0, 7); k = addMonths(k + '-01', 1).slice(0, 7)) out.push(k); return out; }
 function pivotData(P) {
   const src = P.statut === 'tout' ? evenements(P.to > today() ? P.to : today()) : S.operations.filter(o => o.statut === 'payee');
-  const list = src.filter(o => o.date >= P.from && o.date <= P.to && (!P.cats.length || P.cats.includes(o.categorie)) && (!P.tiles.length || (o.postes || []).some(p => P.tiles.includes(p))) && pvValue(o, P.scope) != null);
+  const list = src.filter(o => !o.hb && o.date >= P.from && o.date <= P.to && (!P.cats.length || P.cats.includes(o.categorie)) && (!P.tiles.length || (o.postes || []).some(p => P.tiles.includes(p))) && pvValue(o, P.scope) != null);
   const RD = DIMS[P.rows], CD = P.cols ? DIMS[P.cols] : null;
   const cells = new Map(), rowT = new Map(), colT = new Map();
   const add = (m, k, v, o) => { let c = m.get(k); if (!c) m.set(k, c = { s: 0, n: 0, ops: [] }); c.s += v; c.n++; c.ops.push(o); };
@@ -2083,7 +2091,7 @@ function renderToday(main) {
   if (pins.length) h += '<div class="tiles pins">' + pins.map(po => { const a = tileAmount(tileOps(po.id, paidB)); return '<button class="tile" data-tile="' + po.id + '"><span class="pic" style="--c:' + po.couleur + '">' + posteIcon(po) + '</span><span class="t"><span class="n" style="display:block">' + esc(po.nom) + '</span><span class="a' + (Math.abs(a) < 0.005 ? ' zero' : '') + '">' + fmtM(a) + '</span></span></button>'; }).join('') + '</div>';
 
   // ce mois-ci
-  const byCat = new Map(); paidB.forEach(o => { if (o.type === 'depense') byCat.set(o.categorie, (byCat.get(o.categorie) || 0) - o.montant); });
+  const byCat = new Map(); paidB.forEach(o => { if (o.type === 'depense' && !o.hb) byCat.set(o.categorie, (byCat.get(o.categorie) || 0) - o.montant); });
   const top = [...byCat].filter(x => x[1] > 0.004).sort((a, z) => z[1] - a[1]).slice(0, 5);
   const totDep = round2([...byCat.values()].reduce((s, v) => s + v, 0));
   h += '<section class="block"><div class="block-h"><h2>Ce mois-ci</h2></div><p class="block-sub">' + fmtM(totDep, { dec: 0 }) + ' CHF dépensés · du ' + fmtDs(b.start) + ' au ' + fmtDs(b.end) + '</p>' +
@@ -2166,7 +2174,7 @@ function renderJournal(main) {
     if (o.date !== lastD) { if (lastD) h += '</div>'; lastD = o.date; h += '<div class="jday"><div class="jd"><span>' + (o.date === t ? 'Aujourd\'hui' : JOURS[dow(o.date)] + ' ' + fmtD(o.date)) + (o.date > t ? ' · à venir' : '') + '</span><span class="num">' + fmtM(daySum[o.date], { plus: true }) + '</span></div>'; }
     const fut = o.virtual || o.statut === 'avenir', on = sel.has(o.id);
     h += '<button class="jrow' + (fut ? ' fut' : '') + (on ? ' sel' : '') + '" data-i="' + i + '">' + (U.jSel ? '<span class="ck">' + (o.virtual ? '' : '<i class="box' + (on ? ' on' : '') + '"></i>') + '</span>' : '') +
-      '<span class="dot" style="background:' + catCol(o.categorie) + '"></span><span class="l"><b>' + esc(o.libelle) + '</b><small>' + esc(catNom(o.categorie)) + (o.virtual ? ' · répété' : '') + ((o.postes || []).filter(id => poste(id) && poste(id).nom !== catNom(o.categorie)).length ? ' · ' + o.postes.filter(id => poste(id) && poste(id).nom !== catNom(o.categorie)).map(id => esc(poste(id).nom)).join(', ') : '') + '</small></span>' +
+      '<span class="dot" style="background:' + catCol(o.categorie) + '"></span><span class="l"><b>' + esc(o.libelle) + '</b><small>' + esc(catNom(o.categorie)) + (o.hb ? ' · hors budget' : '') + (o.virtual ? ' · répété' : '') + ((o.postes || []).filter(id => poste(id) && poste(id).nom !== catNom(o.categorie)).length ? ' · ' + o.postes.filter(id => poste(id) && poste(id).nom !== catNom(o.categorie)).map(id => esc(poste(id).nom)).join(', ') : '') + '</small></span>' +
       '<span class="m' + (o.montant > 0 ? ' pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</span></button>';
   });
   if (lastD) h += '</div>';
@@ -2211,7 +2219,7 @@ function favCats(types) {
 }
 function openQuick(preset = {}) {
   const st = { kind: preset.kind || 'depense', montant: preset.montant || '', date: preset.date || today(), cat: preset.categorie || '', rep: 'non', fin: '', paie: false, sens: 'sortie',
-    lib: preset.libelle || '', postes: new Set(preset.postes || []), compte: R().solde.compte, note: '', remb: false, more: false, touchedCat: !!preset.categorie, touchedTiles: !!(preset.postes && preset.postes.length) };
+    hb: !!preset.hb, lib: preset.libelle || '', postes: new Set(preset.postes || []), compte: R().solde.compte, note: '', remb: false, more: false, touchedCat: !!preset.categorie, touchedTiles: !!(preset.postes && preset.postes.length) };
   const m = openModal({ title: 'Ajouter', cls: 'quick', body: '<div id="qf"></div>', foot: '<button class="btn-main q-save" id="q-save">Enregistrer</button>' });
   const box = $('#qf', m.el);
   const types = () => st.kind === 'revenu' ? ['revenu'] : st.kind === 'virement' ? ['interne'] : ['depense'];
@@ -2225,14 +2233,16 @@ function openQuick(preset = {}) {
       (st.kind === 'virement' ? '<div class="seg qkind" style="margin-top:6px">' + [['sortie', 'Sortie du compte'], ['entree', 'Entrée sur le compte']].map(([k, l]) => '<button data-sens="' + k + '" class="' + (st.sens === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' : '') +
       '<div class="qamount"><input type="number" id="q-mt" inputmode="decimal" step="0.05" min="0" placeholder="0.00" value="' + esc(st.montant) + '" aria-label="Montant"><span>CHF</span></div>' +
       '<label class="qdate">' + svgIcon('calendrier') + '<input type="date" id="q-date" value="' + st.date + '"><span id="q-dl">' + (st.date === today() ? 'Aujourd\'hui' : fut ? 'À venir' : 'Passé') + '</span></label>' +
+      (st.kind === 'depense' && st.rep === 'non' ? '<label class="check qhb"><input type="checkbox" id="q-hb"' + (st.hb ? ' checked' : '') + '><span><b>Hors budget</b><small>Ancienne dépense : compte seulement dans les tuiles, pas dans le solde ni le budget</small></span></label>' : '') +
+      (st.hb ? '<div class="qhbtiles"><div class="lbl" style="margin-bottom:6px">Tuile(s)</div>' + tilePicker(st.postes) + '</div>' : '') +
       '<label class="f qcat">Catégorie<select id="q-cat"><option value="">Choisir une catégorie…</option>' + (top.length ? '<optgroup label="Les plus utilisées">' + top.map(c => '<option value="' + c.id + '"' + (st.cat === c.id ? ' selected' : '') + '>' + esc(c.nom) + '</option>').join('') + '</optgroup><optgroup label="Toutes les autres">' : '') + rest.map(c => '<option value="' + c.id + '"' + (st.cat === c.id ? ' selected' : '') + '>' + esc(c.nom) + '</option>').join('') + (top.length ? '</optgroup>' : '') + '</select></label>' +
-      '<div class="qrep"><span>' + uiIcon('repete') + 'Répéter</span><div class="seg">' + REP.map(([k, l]) => '<button data-r="' + k + '" class="' + (st.rep === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
+      (st.hb ? '' : '<div class="qrep"><span>' + uiIcon('repete') + 'Répéter</span><div class="seg">' + REP.map(([k, l]) => '<button data-r="' + k + '" class="' + (st.rep === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
       (st.rep !== 'non' ? '<div class="qrep2"><label class="f">Jusqu\'au (facultatif)<input type="date" id="q-fin" value="' + st.fin + '"></label>' +
         (st.kind === 'revenu' && st.rep === 'mois' ? '<label class="check"><input type="checkbox" id="q-paie"' + (st.paie ? ' checked' : '') + '> Le jour de paie (le ' + R().jourPaie + ', en décembre le ' + R().jourPaieDec + ')</label>' : '') +
-        '<p class="small muted" style="margin:4px 0 0">Première échéance le ' + fmtD(st.date) + ', puis ' + ({ mois: 'chaque mois', trimestre: 'chaque trimestre', annee: 'chaque année' })[st.rep] + (st.fin ? ' jusqu\'au ' + fmtD(st.fin) : '') + '.</p></div>' : '') +
+        '<p class="small muted" style="margin:4px 0 0">Première échéance le ' + fmtD(st.date) + ', puis ' + ({ mois: 'chaque mois', trimestre: 'chaque trimestre', annee: 'chaque année' })[st.rep] + (st.fin ? ' jusqu\'au ' + fmtD(st.fin) : '') + '.</p></div>' : '')) +
       '<details class="qmore"' + (st.more ? ' open' : '') + '><summary>Libellé, tuiles, compte, note</summary>' +
       '<label class="f">Libellé<input type="text" id="q-lib" value="' + esc(st.lib) + '" placeholder="ex. Coop Fribourg"></label><div id="q-sugg"></div>' +
-      '<div class="lbl" style="margin:10px 0 6px">Tuiles</div>' + tilePicker(st.postes) +
+      (st.hb ? '' : '<div class="lbl" style="margin:10px 0 6px">Tuiles</div>' + tilePicker(st.postes)) +
       '<div class="frow" style="margin-top:12px"><label class="f">Compte<select id="q-cpt">' + compteOptions(st.compte) + '</select></label></div>' +
       (st.kind === 'depense' && st.rep === 'non' ? '<p style="margin:0 0 10px"><label class="check"><input type="checkbox" id="q-remb"' + (st.remb ? ' checked' : '') + '> Remboursement (rentrée dans cette catégorie)</label></p>' : '') +
       '<label class="f">Note<input type="text" id="q-note" value="' + esc(st.note) + '"></label></details>';
@@ -2240,7 +2250,8 @@ function openQuick(preset = {}) {
     $$('[data-sens]', box).forEach(x => x.onclick = () => { read(); st.sens = x.dataset.sens; draw(); });
     $('#q-cat', box).onchange = e => { read(); st.cat = e.target.value; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); pickCat(); };
     $$('[data-r]', box).forEach(x => x.onclick = () => { read(); st.rep = x.dataset.r; if (st.rep === 'mois' && st.kind === 'revenu' && isSalaryCat(st.cat)) st.paie = true; draw(); });
-    $('#q-date', box).onchange = () => { const v = $('#q-date', box).value; if (!okDate(v)) return; st.date = v; $('#q-dl', box).textContent = v === today() ? 'Aujourd\'hui' : v > today() ? 'À venir' : 'Passé'; };
+    if ($('#q-hb', box)) $('#q-hb', box).onchange = e => { read(); st.hb = e.target.checked; st.hbTouched = true; draw(); };
+    $('#q-date', box).onchange = () => { const v = $('#q-date', box).value; if (!okDate(v)) return; if (st.kind === 'depense' && st.rep === 'non' && !st.hbTouched && v < R().solde.date && !st.hb) { read(); st.date = v; st.hb = true; draw(); toast('Date avant votre solde de départ : cochée « Hors budget ».'); return; } st.date = v; $('#q-dl', box).textContent = v === today() ? 'Aujourd\'hui' : v > today() ? 'À venir' : 'Passé'; };
     $('.qmore', box).ontoggle = e => { st.more = e.target.open; };
     let tm; $('#q-lib', box).oninput = () => { clearTimeout(tm); tm = setTimeout(() => { read(); sugg(); }, 250); };
     bindTilePicker(box, st.postes, () => { st.touchedTiles = true; });
@@ -2282,7 +2293,9 @@ function openQuick(preset = {}) {
       const sign = sens === 'entree' ? 1 : (st.kind === 'depense' && st.remb ? 1 : -1);
       const o = { id: newId(), cree: Date.now(), date: st.date, montant: round2(sign * mt), type: c.type, categorie: c.id, libelle: lib, commercant: st.lib.trim() ? guessCommercant(st.lib) : '', compte: st.compte,
         postes: [...st.postes].filter(id => poste(id)), remboursement: c.type === 'depense' && sign > 0, statut: st.date > today() ? 'avenir' : 'payee', note: st.note.trim() };
+      if (st.hb && st.kind === 'depense') { o.hb = true; if (!o.postes.length) { toast('Choisissez au moins une tuile pour une dépense hors budget.'); return; } }
       S.operations.push(o); save(); m.close(); render();
+      if (o.hb) { toast('Ajouté hors budget à « ' + o.postes.map(id => poste(id).nom).join(', ') + ' ».'); return; }
       toast(o.statut === 'avenir' ? 'Prévu le ' + fmtD(o.date) + '.' : 'Ajouté : ' + fmtM(o.montant, { plus: true }) + ' CHF.');
     } else {
       const ch = { id: newId('fixe'), libelle: lib, montant: round2(mt), sens, categorie: c.id, frequence: st.rep, debut: st.date, actif_des: st.date > today() ? st.date : today(), compte: st.compte,

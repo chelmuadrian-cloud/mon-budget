@@ -286,12 +286,16 @@ nav.tabs svg.navico{display:none}
   .add-l{display:none}.add-s{display:inline;font-size:22px;line-height:1}
   #btnAdd{padding:4px 14px;min-height:40px}
   .iconbtn{width:40px;height:40px}
-  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(4,1fr);gap:0;background:var(--card);border-top:1px solid var(--line);padding:2px 4px calc(2px + env(safe-area-inset-bottom))}
-  nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;border-bottom:none;border-top:3px solid transparent;font-size:11.5px;min-height:56px}
-  nav.tabs button.on{border-bottom:none;border-top-color:var(--turq)}
-  nav.tabs svg.navico{display:block;width:22px;height:22px}
+  .top-in{flex-wrap:wrap;row-gap:4px;padding-bottom:0}
+  .top-right{margin-left:auto}
+  nav.tabs{order:3;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-self:auto;margin:0 -4px}
+  nav.tabs button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px 6px;border-bottom:3px solid transparent;font-size:11.5px}
+  nav.tabs button.on{border-bottom-color:var(--turq)}
+  nav.tabs svg.navico{display:block;width:20px;height:20px}
   .l-long{display:none}.l-short{display:inline}
-  main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+  main{padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
+  .card.wide-chart{margin-left:-12px;margin-right:-12px;border-radius:0;border-left:none;border-right:none;padding-left:0;padding-right:0}
+  .card.wide-chart>.card-h,.card.wide-chart>.alertbox,.card.wide-chart>.small,.card.wide-chart .legend{margin-left:12px!important;margin-right:12px!important}
   .card{padding:12px}
   .period{gap:6px}
   .period .seg{flex-wrap:nowrap;overflow-x:auto;max-width:100%;scrollbar-width:none}
@@ -333,7 +337,7 @@ nav.tabs svg.navico{display:none}
   .frow>label.f:only-child,.frow>label.f:first-child:nth-last-child(1){grid-column:1/-1}
   .kinds{flex-wrap:nowrap;overflow-x:auto}.kinds button{white-space:nowrap}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .toast{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .toast{bottom:calc(20px + env(safe-area-inset-bottom))}
   .lock .box{padding:24px 18px}
   .set-grid{gap:12px}
   #ctab input[data-f=nom]{min-width:130px!important}
@@ -812,7 +816,7 @@ function controle() {
 
 /* ================= Graphiques SVG faits main ================= */
 function niceTicks(min, max, n = 5) {
-  if (min === max) { min -= 1; max += 1; }
+  if (max - min < 10) { const m = (min + max) / 2; min = m - 50; max = m + 50; }
   const span = max - min, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / mag;
   const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * mag;
   const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, out = [];
@@ -824,7 +828,7 @@ function cssVar(n) { return getComputedStyle(document.documentElement).getProper
 
 /* Solde jour par jour : passé plein, avenir en pointillé */
 function chartSolde(el, serie, t, onHoverOps) {
-  const W = Math.max(el.clientWidth || 900, 320), H = 270, ml = 58, mr = 16, mt = 18, mb = 28;
+  const W = Math.max(el.clientWidth || 900, 280), narrow = W < 560, H = narrow ? 250 : 270, ml = narrow ? 40 : 58, mr = narrow ? 6 : 16, mt = 18, mb = 28;
   const n = serie.length; if (n < 2) { el.innerHTML = '<div class="empty">Pas assez de données.</div>'; return; }
   const vals = serie.map(p => p.b), ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 5);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
@@ -833,7 +837,7 @@ function chartSolde(el, serie, t, onHoverOps) {
   const pts = serie.map((p, i) => X(i).toFixed(1) + ',' + Y(p.b).toFixed(1));
   const past = pts.slice(0, cut + 1), fut = pts.slice(cut);
   let s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">';
-  for (const v of ticks) s += '<line class="gl" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="' + (ml - 8) + '" y="' + (Y(v) + 3.5) + '" text-anchor="end">' + kfmt(v) + '</text>';
+  for (const v of ticks) s += '<line class="gl" x1="' + ml + '" x2="' + (W - mr) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text x="' + (ml - 5) + '" y="' + (Y(v) + 3.5) + '" text-anchor="end">' + kfmt(v) + '</text>';
   // repères de mois
   const span = n / 30.4; const every = span > 14 ? 3 : span > 7 ? 2 : 1; let mi = 0;
   serie.forEach((p, i) => { if (p.d.endsWith('-01')) { if (mi++ % every === 0) s += '<line class="gl" x1="' + X(i) + '" x2="' + X(i) + '" y1="' + mt + '" y2="' + (H - mb) + '"/><text x="' + X(i) + '" y="' + (H - mb + 16) + '" text-anchor="middle">' + MOISC[+p.d.slice(5, 7) - 1] + (p.d.slice(5, 7) === '01' ? ' ' + p.d.slice(2, 4) : '') + '</text>'; } });
@@ -890,7 +894,7 @@ function chartDonut(el, items, center, onClick) {
 
 /* Barres groupées (ex. revenus / dépenses par mois) */
 function chartBars(el, data, series, onClick, opts = {}) {
-  const W = Math.max(el.clientWidth || 800, 300), H = opts.h || 230, ml = 52, mr = 8, mt = 12, mb = 26;
+  const W = Math.max(el.clientWidth || 800, 280), H = opts.h || 230, ml = W < 560 ? 38 : 52, mr = W < 560 ? 4 : 8, mt = 12, mb = 26;
   const all = data.flatMap(d => series.map(s => d[s.key] || 0)); const ticks = niceTicks(Math.min(0, ...all), Math.max(0, ...all), 4);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1], Y = v => mt + (y1 - v) * (H - mt - mb) / (y1 - y0);
   const gw = (W - ml - mr) / data.length, bw = Math.max(3, Math.min(26, (gw - 8) / series.length));
@@ -1419,7 +1423,7 @@ function renderDash(main) {
   let from = addMonths(t, -Math.min(Math.max(H, 2), 12)); if (from < firstOp) from = firstOp;
   const to = addMonths(t, H), serie = serieSolde(from, to), al = negAlerts(serie, t);
   let lowF = null; for (const q of serie) if (q.d > t && (!lowF || q.b < lowF.b)) lowF = q;
-  h += '<div class="card" style="margin-bottom:16px"><div class="card-h"><h2>Évolution du solde</h2><span class="small muted">passé réel, avenir en pointillé (opérations prévues uniquement)</span><div class="seg" id="hz" style="margin-left:auto">' + [1, 3, 6, 12, 18].map(k => '<button data-h="' + k + '" class="' + (k === H ? 'on' : '') + '">' + k + ' mois</button>').join('') + '</div></div>';
+  h += '<div class="card wide-chart" style="margin-bottom:16px"><div class="card-h"><h2>Évolution du solde</h2><span class="small muted">passé réel, avenir en pointillé (opérations prévues uniquement)</span><div class="seg" id="hz" style="margin-left:auto">' + [1, 3, 6, 12, 18].map(k => '<button data-h="' + k + '" class="' + (k === H ? 'on' : '') + '">' + k + ' mois</button>').join('') + '</div></div>';
   if (al && (al.already || al.cross)) {
     h += '<div class="alertbox">' + uiIcon('alerte') + '<div>' + (al.already ? '<b>Solde déjà négatif aujourd\'hui : ' + fmtM(al.now) + '.</b> ' + (al.back ? 'Il redevient positif le ' + fmtD(al.back.d) + ' (' + fmtM(al.back.b) + ')' + (gainOf(al.back) ? ' avec ' + gainOf(al.back) : '') + '.' : 'Il ne redevient pas positif sur l\'horizon choisi.') + ' ' : '') +
       (al.cross ? '<b>Passage sous zéro le ' + fmtD(al.cross.d) + '</b> : ' + fmtM(al.cross.b) + ', à cause de ' + causeOf(al.cross) + '.' : '') + '</div></div>';
@@ -1449,7 +1453,7 @@ function renderDash(main) {
     '</tbody><tfoot><tr><td>Total</td><td class="r num">' + fmtM(sum('bu'), { dec: 0 }) + '</td><td class="r num">' + fmtM(sum('sp')) + '</td><td class="m-hide"></td><td class="r num">' + fmtM(round2(sum('bu') - sum('sp'))) + '</td><td class="r num m-hide">' + fmtM(sum('pf')) + '</td></tr></tfoot></table></div></div>';
 
   // revenus et dépenses par mois
-  h += '<div class="card"><div class="card-h"><h2>Revenus et dépenses par mois</h2><span class="small muted">' + (R().mois === 'civil' ? 'mois civils' : 'mois budgétaires (de paie à paie)') + ', 12 derniers</span></div><div id="ch-bars"></div></div>';
+  h += '<div class="card wide-chart"><div class="card-h"><h2>Revenus et dépenses par mois</h2><span class="small muted">' + (R().mois === 'civil' ? 'mois civils' : 'mois budgétaires (de paie à paie)') + ', 12 derniers</span></div><div id="ch-bars"></div></div>';
   main.innerHTML = h;
 
   // interactions

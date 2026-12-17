@@ -530,6 +530,28 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 #tsnow{display:block;margin:4px auto 0}
 @media (max-width:720px){ .cs-l{font-size:14px} }
 
+/* Bloc graphique v13 */
+.cblock{margin:0 0 14px}
+.cnav{display:flex;justify-content:center;margin-bottom:8px}
+.cnav .seg{display:flex;width:100%;max-width:460px}.cnav .seg button{flex:1;white-space:nowrap}
+.cnav2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:2px}
+.cnav2 #clbl{font-weight:700;color:var(--title);font-size:15px}
+.cnav2 .iconbtn{width:44px;height:40px}
+.minimap{margin:2px 0 0;touch-action:none;user-select:none;-webkit-user-select:none}
+.minimap svg{display:block;width:100%;cursor:grab}
+.mm-bg{fill:var(--bg2)}
+.mm-line{fill:none;stroke:var(--graph);stroke-width:1.6;stroke-linejoin:round}
+.mm-zero{stroke:var(--danger);stroke-dasharray:3 3;opacity:.7}
+.mm-today{stroke:var(--title);stroke-width:1.2;opacity:.6}
+.mm-win{fill:rgba(20,184,176,.18);stroke:var(--turq);stroke-width:2.5}
+.mm-t{font-size:10.5px;fill:var(--muted);font-family:"DM Sans"}
+.mm-l{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:2px}
+.invisible{visibility:hidden}
+@media (max-width:720px){ .cnav2 #clbl{font-size:16px} .mm-l{font-size:13.5px} }
+.mm-year{stroke:var(--muted);stroke-width:1;opacity:.45}
+.mm-tick{stroke:var(--muted);opacity:.6}
+.mm-t{font-size:11px;font-weight:600}
+
 </style>
 </head>
 <body>
@@ -1260,7 +1282,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '12 · 17.12.2026';
+const APP_VERSION = '13 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -2032,14 +2054,19 @@ function renderToday(main) {
   let to = addDays(rv.np, 5); if (to < addDays(t, 30)) to = addDays(t, 30);
   const serie = serieSolde(from, to), al = negAlerts(serie, t);
   if (al && al.cross) h += '<div class="alertbox">' + uiIcon('alerte') + '<div>Sous zéro le <b>' + fmtD(al.cross.d) + '</b> (' + fmtM(al.cross.b) + ') à cause de ' + causeOf(al.cross) + '.</div></div>';
-  // fenêtre du graphique déplaçable : barre de défilement vers le passé ou l'avenir
-  const span = daysBetween(from, to);
+  // bloc graphique : zoom + flèches + mini-carte de toute la période (cadre à faire glisser)
+  const ZOOMS = [[30, '1 mois'], [91, '3 mois'], [182, '6 mois'], [365, '1 an']];
   const firstD = S.operations.reduce((mn, o) => okDate(o.date) && o.date < mn ? o.date : mn, R().solde.date);
-  let minS = addDays(t, -365); if (minS < addDays(firstD, -7)) minS = addDays(firstD, -7); if (minS > from) minS = from;
-  const maxS = addDays(addMonths(t, 18), -span), total = Math.max(daysBetween(minS, maxS), 1), defOff = daysBetween(minS, from);
-  if (U.chartOff == null || U.chartOff > total || U.chartDef !== defOff) { U.chartOff = defOff; U.chartDef = defOff; }
-  h += '<div class="chart today-chart" id="tchart"></div><div class="chart-scroll"><input type="range" id="tscroll" min="0" max="' + total + '" step="1" value="' + U.chartOff + '" aria-label="Faire défiler le graphique dans le temps">' +
-    '<div class="cs-l"><span class="cs-a">‹ passé</span><span id="tsl"></span><span class="cs-a">avenir ›</span></div><button class="btn ghost small" id="tsnow">Revenir à aujourd\'hui</button></div>';
+  let minS = addDays(t, -365); if (minS < addDays(firstD, -14)) minS = addDays(firstD, -14);
+  const maxE = addMonths(t, 18), totalDays = daysBetween(minS, maxE);
+  const span = Math.min(U.cz || 91, totalDays);
+  const clampS = s => { if (s < minS) s = minS; const lim = addDays(maxE, -span); if (s > lim) s = lim; return s; };
+  const defStart = () => clampS(addDays(t, -Math.round(span * 0.25)));
+  U.cs = clampS(U.cs || defStart());
+  h += '<section class="cblock"><div class="cnav"><div class="seg" id="czoom">' + ZOOMS.map(([d, l]) => '<button data-z="' + d + '" class="' + (d === span ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
+    '<div class="cnav2"><button class="iconbtn" id="cprev" aria-label="Période précédente">' + uiIcon('gauche') + '</button><span id="clbl"></span><button class="iconbtn" id="cnext" aria-label="Période suivante">' + uiIcon('droite') + '</button></div>' +
+    '<div class="chart today-chart" id="tchart"></div><div class="minimap" id="mmap"></div>' +
+    '<div class="mm-l"><span>Vue d\'ensemble : glissez le cadre</span><button class="btn ghost small" id="cnow">Aujourd\'hui</button></div></section>';
 
   // prochains paiements
   const upTo = addMonths(t, 3), upc = evenements(upTo).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : y.montant - x.montant);
@@ -2073,16 +2100,45 @@ function renderToday(main) {
   $$('[data-tile]').forEach(x => x.onclick = () => { U.period = { mode: 'paie', anchor: t }; openTile(x.dataset.tile); });
   $$('[data-c]').forEach(x => x.onclick = () => openOpsList(catNom(x.dataset.c) + ' · ce mois-ci', paidB.filter(o => o.categorie === x.dataset.c)));
   $('#gostats').onclick = () => { U.period = { mode: 'paie', anchor: t }; goTab('stats'); };
-  const drawChart = () => {
-    const s0 = addDays(minS, U.chartOff), e0 = addDays(s0, span);
-    chartSolde($('#tchart'), U.chartOff === defOff ? serie : serieSolde(s0, e0), t, q => q.ops.length && openOpsList('Opérations du ' + fmtD(q.d), q.ops), { h: 190 });
-    $('#tsl').textContent = fmtD(s0).slice(0, 6) + s0.slice(2, 4) + ' – ' + fmtD(e0).slice(0, 6) + e0.slice(2, 4);
-    $('#tsnow').classList.toggle('hidden', U.chartOff === defOff);
+  const fmtS = d => d.slice(8, 10) + '.' + d.slice(5, 7) + '.' + d.slice(2, 4);
+  const drawMain = () => {
+    const e0 = addDays(U.cs, span);
+    chartSolde($('#tchart'), serieSolde(U.cs, e0), t, q => q.ops.length && openOpsList('Opérations du ' + fmtD(q.d), q.ops), { h: 200 });
+    $('#clbl').textContent = fmtS(U.cs) + ' – ' + fmtS(e0);
+    $('#cnow').classList.toggle('invisible', U.cs === defStart());
   };
-  let raf = 0;
-  $('#tscroll').oninput = e => { U.chartOff = +e.target.value; cancelAnimationFrame(raf); raf = requestAnimationFrame(drawChart); };
-  $('#tsnow').onclick = () => { U.chartOff = defOff; $('#tscroll').value = defOff; drawChart(); };
-  drawChart();
+  // mini-carte
+  const mm = $('#mmap'), MW = Math.max(mm.clientWidth || 360, 260), MH = 58, mL = 10, mR = 10, mT = 6, mB = 18;
+  const full = serieSolde(minS, maxE), step = Math.max(1, Math.ceil(full.length / 240));
+  let lo = Math.min(0, ...full.map(p => p.b)), hi = Math.max(0, ...full.map(p => p.b)); if (hi - lo < 10) { hi += 50; lo -= 50; }
+  const MX = d => mL + daysBetween(minS, d) / totalDays * (MW - mL - mR), MY = v => mT + (hi - v) / (hi - lo) * (MH - mT - mB);
+  const pts = full.filter((p, k) => k % step === 0 || k === full.length - 1).map(p => MX(p.d).toFixed(1) + ',' + MY(p.b).toFixed(1)).join(' ');
+  let ms = '<svg width="' + MW + '" height="' + MH + '"><rect x="' + mL + '" y="' + mT + '" width="' + (MW - mL - mR) + '" height="' + (MH - mT - mB) + '" rx="6" class="mm-bg"/>';
+  if (lo < 0) ms += '<line x1="' + mL + '" x2="' + (MW - mR) + '" y1="' + MY(0) + '" y2="' + MY(0) + '" class="mm-zero"/>';
+  ms += '<polyline points="' + pts + '" class="mm-line"/><line x1="' + MX(t) + '" x2="' + MX(t) + '" y1="' + mT + '" y2="' + (MH - mB) + '" class="mm-today"/>';
+  for (let k = minS.slice(0, 7) + '-01'; k <= maxE; k = addMonths(k, 1)) { const mo = +k.slice(5, 7); if (k < minS) continue;
+    if (mo === 1) ms += '<line x1="' + MX(k) + '" x2="' + MX(k) + '" y1="' + mT + '" y2="' + (MH - mB) + '" class="mm-year"/><text x="' + (MX(k) + 3) + '" y="' + (MH - 4) + '" class="mm-t">' + k.slice(0, 4) + '</text>';
+    else if ((mo - 1) % 3 === 0) ms += '<line x1="' + MX(k) + '" x2="' + MX(k) + '" y1="' + (MH - mB) + '" y2="' + (MH - mB + 4) + '" class="mm-tick"/>'; }
+  ms += '<rect id="mmwin" y="' + (mT - 3) + '" height="' + (MH - mT - mB + 6) + '" rx="6" class="mm-win"/></svg>';
+  mm.innerHTML = ms;
+  const win = $('#mmwin', mm), svg = $('svg', mm);
+  const placeWin = () => { const x = MX(U.cs); win.setAttribute('x', x); win.setAttribute('width', Math.max(10, MX(addDays(U.cs, span)) - x)); };
+  let raf = 0; const setStart = s => { s = clampS(s); if (s === U.cs) return; U.cs = s; placeWin(); cancelAnimationFrame(raf); raf = requestAnimationFrame(drawMain); };
+  const dayAt = e => { const r = svg.getBoundingClientRect(); return (e.clientX - r.left - mL) / (r.width - mL - mR) * totalDays; };
+  let grab = null;
+  svg.addEventListener('pointerdown', e => {
+    e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    const d = dayAt(e), ws = daysBetween(minS, U.cs);
+    if (d < ws || d > ws + span) { setStart(addDays(minS, Math.round(d - span / 2))); }
+    grab = d - daysBetween(minS, U.cs);
+  });
+  svg.addEventListener('pointermove', e => { if (grab == null) return; setStart(addDays(minS, Math.round(dayAt(e) - grab))); });
+  const end = () => { grab = null; }; svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  $('#cprev').onclick = () => setStart(addDays(U.cs, -Math.round(span / 2)));
+  $('#cnext').onclick = () => setStart(addDays(U.cs, Math.round(span / 2)));
+  $('#cnow').onclick = () => setStart(defStart());
+  $$('#czoom button').forEach(x => x.onclick = () => { const atToday = U.cs === defStart(), c = addDays(U.cs, Math.round(span / 2)), ns = +x.dataset.z; U.cz = ns; U.cs = atToday ? null : addDays(c, -Math.round(Math.min(ns, totalDays) / 2)); render(); });
+  placeWin(); drawMain();
 }
 
 /* ================= Journal ================= */

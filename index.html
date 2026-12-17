@@ -578,6 +578,10 @@ html.modal-open body{position:fixed;left:0;right:0;width:100%}
   .modal .stats .kpi .v{font-size:19px}
   .modal-h h2{min-width:0;overflow:hidden;text-overflow:ellipsis}
 }
+.tc-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0 6px}
+.tc-head .seg{display:flex}.tc-head .seg button{white-space:nowrap}
+.cnav2 .iconbtn:disabled{opacity:.3;cursor:default}
+@media (max-width:720px){.tc-head .seg{width:100%}.tc-head .seg button{flex:1}}
 
 </style>
 </head>
@@ -1316,7 +1320,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '16 · 17.12.2026';
+const APP_VERSION = '17 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1550,20 +1554,35 @@ function openTile(id) {
   const y12 = tileAmount(tileOps(id, opsIn(addDays(addMonths(t, -12), 1), t)));
   const allT = tileOps(id, S.operations.filter(o => o.statut === 'payee')), allTot = tileAmount(allT), first = allT.reduce((mn, o) => o.date < mn ? o.date : mn, t), nHb = allT.filter(o => o.hb).length;
   const fut = tileOps(id, evenements(addMonths(t, 12)).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t)).sort((a, b) => a.date < b.date ? -1 : 1);
-  // graphique par mois
-  let mFrom = r.from.slice(0, 7), mTo = (r.to > t ? t : r.to).slice(0, 7);
-  if (daysBetween(r.from, r.to) < 80) { mTo = (r.to > t ? t : r.to).slice(0, 7); mFrom = addMonths(mTo + '-01', -11).slice(0, 7); }
-  const data = []; for (let k = mFrom; k <= mTo; k = addMonths(k + '-01', 1).slice(0, 7)) { const a = tileAmount(tileOps(id, opsIn(k + '-01', addDays(nextMonth(k + '-01'), -1)))); data.push({ label: moisLabel(k), short: MOISC[+k.slice(5) - 1], k, v: a }); }
   const pastList = paid.slice().sort((a, b) => a.date < b.date ? 1 : -1);
   const m = openModal({ title: '<span style="display:inline-flex;align-items:center;gap:10px"><span class="tile" style="padding:0;border:none;background:none"><span class="pic" style="--c:' + p.couleur + '">' + posteIcon(p) + '</span></span>' + esc(p.nom) + '</span>', cls: 'wide', body:
     '<div class="period" style="margin-bottom:10px"><span class="lbl">' + esc(r.label) + ' · ' + r.sub + '</span><span class="tbtns"><button class="btn" id="t-dep">+ Dépense</button><button class="btn" id="t-old">+ Dépense passée</button><button class="btn" id="t-fact">+ Facture à venir</button></span></div>' +
     (p.description ? '<p class="small muted" style="margin:-4px 0 12px">' + esc(p.description) + '</p>' : '') +
     '<div class="kpi" style="margin-bottom:10px;border-top-color:var(--turq)"><div class="lbl">Coût total depuis le ' + fmtD(first) + '</div><div class="v">' + fmtM(allTot) + ' <small class="muted" style="font-size:14px">CHF</small></div><div class="s">' + allT.length + ' dépense(s)' + (nHb ? ', dont ' + nHb + ' hors budget' : '') + '</div></div>' +
     '<div class="stats"><div class="kpi"><div class="lbl">Total période</div><div class="v">' + fmtM(total) + '</div><div class="s">' + paid.length + ' opération(s)</div></div><div class="kpi"><div class="lbl">Moyenne par mois</div><div class="v">' + fmtM(moy) + '</div><div class="s">sur ' + (Math.round(months * 10) / 10) + ' mois</div></div><div class="kpi"><div class="lbl">Coût annuel au rythme actuel</div><div class="v">' + fmtM(an) + '</div><div class="s">moyenne × 12</div></div><div class="kpi"><div class="lbl">12 derniers mois</div><div class="v">' + fmtM(y12) + '</div><div class="s">au ' + fmtD(t) + '</div></div></div>' +
-    '<div class="lbl" style="margin-bottom:4px">Par mois</div><div id="t-chart" class="chart"></div>' +
+    '<div class="tc-head"><span class="lbl">Par mois</span><div class="seg" id="tz">' + [[6, '6 mois'], [12, '1 an'], [24, '2 ans'], [0, 'Tout']].map(([z, l]) => '<button data-z="' + z + '">' + l + '</button>').join('') + '</div></div>' +
+    '<div class="cnav2"><button class="iconbtn" id="tprev" aria-label="Période précédente">' + uiIcon('gauche') + '</button><span id="tlbl"></span><button class="iconbtn" id="tnext" aria-label="Période suivante">' + uiIcon('droite') + '</button></div><div id="t-chart" class="chart"></div>' +
     '<div class="grid2" style="margin-top:14px"><div><h3 style="margin-bottom:8px">Opérations de la période</h3><div class="scroll" style="max-height:340px" id="t-past">' + opsTable(pastList) + '</div></div><div><h3 style="margin-bottom:8px">À venir (12 mois)</h3><div class="scroll" style="max-height:340px" id="t-fut">' + opsTable(fut) + '</div></div></div>',
     foot: '<button class="btn ghost" id="t-set">Règles de la tuile…</button><button class="btn-main" data-x>Fermer</button>' });
-  requestAnimationFrame(() => chartBars($('#t-chart', m.el), data, [{ key: 'v', label: 'Montant', color: p.couleur || cssVar('--graph') }], d => openOpsList(p.nom + ' · ' + d.label, tileOps(id, opsIn(d.k + '-01', addDays(nextMonth(d.k + '-01'), -1)))), { h: 170 }));
+  // graphique par mois, déplaçable : zoom + flèches
+  const curM = t.slice(0, 7), firstM = (allT.length ? first : t).slice(0, 7);
+  const mAdd = (k, n) => addMonths(k + '-01', n).slice(0, 7), mDiff = (a, b) => (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7));
+  const totalM = mDiff(firstM, curM) + 1;
+  const TS = { z: totalM <= 12 ? 0 : 12, end: curM };
+  const drawT = () => {
+    const n = TS.z || Math.max(totalM, 6); let end = TS.end > curM ? curM : TS.end; let start = TS.z ? mAdd(end, -(n - 1)) : mAdd(curM, -(n - 1));
+    if (!TS.z) end = curM; if (TS.z && start < firstM && totalM >= n) { start = firstM; end = mAdd(start, n - 1); } TS.end = end;
+    const data = []; for (let k = start; k <= end; k = mAdd(k, 1)) { const a = tileAmount(tileOps(id, opsIn(k + '-01', addDays(nextMonth(k + '-01'), -1)))); data.push({ label: moisLabel(k), short: MOISC[+k.slice(5) - 1].replace('.', '') + (k.endsWith('-01') || data.length === 0 ? ' ' + k.slice(2, 4) : ''), k, v: a }); }
+    chartBars($('#t-chart', m.el), data, [{ key: 'v', label: 'Montant', color: p.couleur || cssVar('--graph') }], d => openOpsList(p.nom + ' · ' + d.label, tileOps(id, opsIn(d.k + '-01', addDays(nextMonth(d.k + '-01'), -1)))), { h: 180 });
+    const sum = round2(data.reduce((s, d) => s + d.v, 0));
+    $('#tlbl', m.el).textContent = moisLabel(start) + ' – ' + moisLabel(end) + ' · ' + fmtM(sum, { dec: 0 }) + ' CHF';
+    $('#tprev', m.el).disabled = !TS.z || start <= firstM; $('#tnext', m.el).disabled = !TS.z || end >= curM;
+    $$('#tz button', m.el).forEach(x => x.classList.toggle('on', +x.dataset.z === TS.z));
+  };
+  $$('#tz button', m.el).forEach(x => x.onclick = () => { TS.z = +x.dataset.z; TS.end = curM; drawT(); });
+  $('#tprev', m.el).onclick = () => { TS.end = mAdd(TS.end, -Math.max(1, Math.round(TS.z / 2))); drawT(); };
+  $('#tnext', m.el).onclick = () => { TS.end = mAdd(TS.end, Math.max(1, Math.round(TS.z / 2))); drawT(); };
+  requestAnimationFrame(drawT);
   bindOpsTable($('#t-past', m.el), pastList, () => m.close()); bindOpsTable($('#t-fut', m.el), fut, () => m.close());
   $('#t-dep', m.el).onclick = () => { m.close(); openQuick({ kind: 'depense', postes: [id] }); };
   $('#t-old', m.el).onclick = () => { m.close(); openQuick({ kind: 'depense', postes: [id], hb: true, date: addDays(R().solde.date, -1) }); };

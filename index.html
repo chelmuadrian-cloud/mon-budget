@@ -555,6 +555,17 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 .qhb input{margin-top:3px}.qhb span{display:flex;flex-direction:column}.qhb small{color:var(--muted);font-size:13px;font-weight:400}
 .qhbtiles{margin:0 0 12px}
 
+/* Fenêtres opaques, sans défilement de la page derrière (v15) */
+html.modal-open,html.modal-open body{overflow:hidden}
+html.modal-open body{position:fixed;left:0;right:0;width:100%}
+.modal-bg{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.modal{background:var(--card)}
+@media (max-width:720px){
+  .modal-bg{align-items:flex-start;background:var(--card)}
+  .modal,.modal.wide,.modal.narrow,.modal.quick,.modal.sheet{min-height:100%;height:auto}
+  .modal-b{flex:1 0 auto}
+}
+
 </style>
 </head>
 <body>
@@ -1142,10 +1153,10 @@ function openModal({ title, body = '', foot = '', cls = '', onClose }) {
   let closed = false;
   const m = { el: bg, close(fromPop) {
     if (closed) return; closed = true; bg.remove(); document.removeEventListener('keydown', onKey);
-    HIST.modals = HIST.modals.filter(x => x !== m);
+    HIST.modals = HIST.modals.filter(x => x !== m); lockScroll();
     onClose && onClose();
   } };
-  HIST.modals.push(m);
+  HIST.modals.push(m); lockScroll();
   const onKey = e => { if (e.key === 'Escape' && document.querySelectorAll('.modal-bg').length && document.querySelectorAll('.modal-bg')[document.querySelectorAll('.modal-bg').length - 1] === bg) m.close(); };
   document.addEventListener('keydown', onKey);
   bg.addEventListener('mousedown', e => { if (e.target === bg) m.close(); });
@@ -1245,7 +1256,7 @@ let lastAct = Date.now();
 function checkIdle() { if (U.ready && S && +R().verrou > 0 && Date.now() - lastAct > R().verrou * 60000) lock(); }
 setInterval(checkIdle, 10000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkIdle(); });
-function lock() { HIST.modals = []; U.ready = false; U.tab = 'today'; U.sel.clear(); const k0 = KEY; saveChain.then(() => { if (KEY === k0) KEY = null; }); S = null; DV++; CACHE = {}; showLock(); }
+function lock() { HIST.modals = []; document.documentElement.classList.remove('modal-open'); document.body.style.top = ''; U.ready = false; U.tab = 'today'; U.sel.clear(); const k0 = KEY; saveChain.then(() => { if (KEY === k0) KEY = null; }); S = null; DV++; CACHE = {}; showLock(); }
 
 /* ================= Démarrage ================= */
 const U = { ready: false, tab: 'today', statsView: 'vue', jSel: false, period: null, opsView: 'ops', f: { q: '', type: '', cat: '', tile: '', statut: 'payee', from: '', to: '', compte: '' }, sel: new Set(), limit: 250, pivot: null, horizon: 3 };
@@ -1272,6 +1283,13 @@ let lastDay = null;
 setInterval(() => { if (U.ready && S) { const t = today(); if (lastDay && t !== lastDay) { if (materialiser()) render(); } lastDay = t; } }, 60000);
 let rsT; addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { if (U.ready && ['today', 'stats'].includes(U.tab)) render(); }, 200); });
 
+/* Pendant qu'une fenêtre est ouverte, la page derrière ne défile pas */
+let savedY = 0;
+function lockScroll() {
+  const on = document.querySelectorAll('.modal-bg').length > 0, root = document.documentElement;
+  if (on && !root.classList.contains('modal-open')) { savedY = scrollY; root.classList.add('modal-open'); document.body.style.top = -savedY + 'px'; }
+  else if (!on && root.classList.contains('modal-open')) { root.classList.remove('modal-open'); document.body.style.top = ''; scrollTo(0, savedY); }
+}
 /* Bouton « retour » du téléphone : ferme la fenêtre ouverte, sinon revient à Aujourd'hui, sinon demande une 2e pression pour quitter */
 const HIST = { on: false, modals: [], lastBack: 0 };
 function histInit() { if (HIST.on) return; try { history.replaceState({ r: 1 }, ''); history.pushState({ g: 1 }, ''); HIST.on = true; } catch (e) {} }
@@ -1285,7 +1303,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '14 · 17.12.2026';
+const APP_VERSION = '15 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {

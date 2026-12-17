@@ -516,6 +516,11 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 .frow.one{grid-template-columns:minmax(0,1fr)!important}
 @media (min-width:721px){.frow.one{grid-template-columns:2fr 1fr 1fr!important}}
 .sgn .seg button{white-space:nowrap}
+.rows-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:6px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--title);font-weight:700;font-size:15px;cursor:pointer;min-height:48px}
+.rows-more svg.ico{width:18px;height:18px}
+.rows-m{padding:12px 0 4px;font-size:13px;font-weight:700;color:var(--accent);text-transform:capitalize;border-top:1px solid var(--line2)}
+.rows-m+.row{border-top:none}
+.rows>.rows-m:first-child{border-top:none;padding-top:2px}
 
 </style>
 </head>
@@ -1245,7 +1250,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '9 · 17.12.2026';
+const APP_VERSION = '10 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -2020,9 +2025,12 @@ function renderToday(main) {
   h += '<div class="chart today-chart" id="tchart"></div>';
 
   // prochains paiements
-  const upc = evenements(addDays(t, 62)).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : y.montant - x.montant);
-  h += '<section class="block"><div class="block-h"><h2>Transactions</h2>' + (upc.length > 5 ? '<button class="btn ghost small" id="allupc">Tout voir (' + upc.length + ')</button>' : '') + '</div>' +
-    (upc.length ? '<div class="rows">' + upc.slice(0, 5).map((o, i) => '<button class="row" data-u="' + i + '"><span class="d">' + fmtDs(o.date) + '</span><span class="l">' + esc(o.libelle) + (o.virtual ? ' ' + uiIcon('repete', 'mini') : '') + '</span><span class="m' + (o.montant > 0 ? ' pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</span></button>').join('') + '</div>'
+  const upTo = addMonths(t, 3), upc = evenements(upTo).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : y.montant - x.montant);
+  const upShown = U.upcAll ? upc : upc.slice(0, 5); let lastM = null;
+  h += '<section class="block"><div class="block-h"><h2>Transactions</h2><span class="small muted">' + upc.length + ' à venir d\'ici le ' + fmtDs(upTo) + '</span></div>' +
+    (upc.length ? '<div class="rows">' + upShown.map((o, i) => { const mk = o.date.slice(0, 7), sep = U.upcAll && mk !== lastM ? '<div class="rows-m">' + moisLong(mk) + '</div>' : ''; lastM = mk;
+      return sep + '<button class="row" data-u="' + i + '"><span class="d">' + fmtDs(o.date) + '</span><span class="l">' + esc(o.libelle) + (o.virtual ? ' ' + uiIcon('repete', 'mini') : '') + '</span><span class="m' + (o.montant > 0 ? ' pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</span></button>'; }).join('') + '</div>' +
+      (upc.length > 5 ? '<button class="rows-more" id="upcall">' + (U.upcAll ? 'Réduire ' + uiIcon('haut') : 'Voir les ' + (upc.length - 5) + ' autres ' + uiIcon('bas')) + '</button>' : '')
       : '<p class="empty-s">Rien de prévu. Ajoutez votre salaire, vos factures et vos charges avec le bouton +.</p>') + '</section>';
 
   // épinglées
@@ -2043,8 +2051,8 @@ function renderToday(main) {
 
   if ($('#bk')) $('#bk').onclick = () => { exportBackup(); render(); };
   if ($('#baddates')) $('#baddates').onclick = () => openOpsList('Opérations avec une date impossible', badDates);
-  $$('[data-u]').forEach(x => x.onclick = () => openAny(upc[+x.dataset.u]));
-  if ($('#allupc')) $('#allupc').onclick = () => { U.f = { q: '', type: '', cat: '', tile: '', statut: 'avenir', from: '', to: '', compte: '' }; goTab('journal'); };
+  $$('[data-u]').forEach(x => x.onclick = () => openAny(upShown[+x.dataset.u]));
+  if ($('#upcall')) $('#upcall').onclick = () => { const wasOpen = U.upcAll; U.upcAll = !U.upcAll; render(); if (wasOpen) { const s = $('.block'); s && s.scrollIntoView({ block: 'start', behavior: 'smooth' }); } };
   $$('[data-tile]').forEach(x => x.onclick = () => { U.period = { mode: 'paie', anchor: t }; openTile(x.dataset.tile); });
   $$('[data-c]').forEach(x => x.onclick = () => openOpsList(catNom(x.dataset.c) + ' · ce mois-ci', paidB.filter(o => o.categorie === x.dataset.c)));
   $('#gostats').onclick = () => { U.period = { mode: 'paie', anchor: t }; goTab('stats'); };

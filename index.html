@@ -521,6 +521,7 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 .rows-m{padding:12px 0 4px;font-size:13px;font-weight:700;color:var(--accent);text-transform:capitalize;border-top:1px solid var(--line2)}
 .rows-m+.row{border-top:none}
 .rows>.rows-m:first-child{border-top:none;padding-top:2px}
+@media (max-width:720px){ .today-chart{margin-left:-4px!important;margin-right:-4px!important} }
 
 </style>
 </head>
@@ -996,9 +997,10 @@ function cssVar(n) { return getComputedStyle(document.documentElement).getProper
 
 /* Solde jour par jour : passé plein, avenir en pointillé */
 function chartSolde(el, serie, t, onHoverOps, opts = {}) {
-  const W = Math.max(el.clientWidth || 900, 280), narrow = W < 560, H = opts.h || (narrow ? 250 : 270), ml = narrow ? 40 : 58, mr = narrow ? 6 : 16, mt = 18, mb = 28;
+  const W = Math.max(el.clientWidth || 900, 280), narrow = W < 560, H = opts.h || (narrow ? 250 : 270), mr = narrow ? 18 : 16, mt = 18, mb = 28;
   const n = serie.length; if (n < 2) { el.innerHTML = '<div class="empty">Pas assez de données.</div>'; return; }
   const vals = serie.map(p => p.b), ticks = niceTicks(Math.min(0, ...vals), Math.max(0, ...vals), 5);
+  const ml = Math.max(narrow ? 44 : 58, Math.round(Math.max(...ticks.map(v => kfmt(v).length)) * 7.6 + 18));
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
   const X = i => ml + i * (W - ml - mr) / (n - 1), Y = v => mt + (y1 - v) * (H - mt - mb) / (y1 - y0);
   const ti = serie.findIndex(p => p.d === t), cut = ti < 0 ? (serie[0].d > t ? 0 : n - 1) : ti;
@@ -1062,8 +1064,9 @@ function chartDonut(el, items, center, onClick) {
 
 /* Barres groupées (ex. revenus / dépenses par mois) */
 function chartBars(el, data, series, onClick, opts = {}) {
-  const W = Math.max(el.clientWidth || 800, 280), H = opts.h || 230, ml = W < 560 ? 38 : 52, mr = W < 560 ? 4 : 8, mt = 12, mb = 26;
+  const W = Math.max(el.clientWidth || 800, 280), H = opts.h || 230, mr = W < 560 ? 16 : 8, mt = 12, mb = 26;
   const all = data.flatMap(d => series.map(s => d[s.key] || 0)); const ticks = niceTicks(Math.min(0, ...all), Math.max(0, ...all), 4);
+  const ml = Math.max(W < 560 ? 42 : 52, Math.round(Math.max(...ticks.map(v => kfmt(v).length)) * 7.6 + 16));
   const y0 = ticks[0], y1 = ticks[ticks.length - 1], Y = v => mt + (y1 - v) * (H - mt - mb) / (y1 - y0);
   const gw = (W - ml - mr) / data.length, bw = Math.max(3, Math.min(26, (gw - 8) / series.length));
   let s = '<svg width="' + W + '" height="' + H + '">';
@@ -1250,7 +1253,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '10 · 17.12.2026';
+const APP_VERSION = '11 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {

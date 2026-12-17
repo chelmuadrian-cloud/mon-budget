@@ -566,6 +566,19 @@ html.modal-open body{position:fixed;left:0;right:0;width:100%}
   .modal-b{flex:1 0 auto}
 }
 
+/* Fenêtres : jamais plus larges que l'écran (v16) */
+.modal-bg{overflow-x:hidden}
+.modal{max-width:100%}
+.modal-b{overflow-x:hidden}
+.modal .period .lbl{white-space:normal}
+.tbtns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:720px){
+  .tbtns{margin-left:0;width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .tbtns .btn{white-space:normal;justify-content:center;text-align:center;font-size:13.5px;padding:8px 6px;line-height:1.2}
+  .modal .stats .kpi .v{font-size:19px}
+  .modal-h h2{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+
 </style>
 </head>
 <body>
@@ -1303,7 +1316,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '15 · 17.12.2026';
+const APP_VERSION = '16 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1543,7 +1556,7 @@ function openTile(id) {
   const data = []; for (let k = mFrom; k <= mTo; k = addMonths(k + '-01', 1).slice(0, 7)) { const a = tileAmount(tileOps(id, opsIn(k + '-01', addDays(nextMonth(k + '-01'), -1)))); data.push({ label: moisLabel(k), short: MOISC[+k.slice(5) - 1], k, v: a }); }
   const pastList = paid.slice().sort((a, b) => a.date < b.date ? 1 : -1);
   const m = openModal({ title: '<span style="display:inline-flex;align-items:center;gap:10px"><span class="tile" style="padding:0;border:none;background:none"><span class="pic" style="--c:' + p.couleur + '">' + posteIcon(p) + '</span></span>' + esc(p.nom) + '</span>', cls: 'wide', body:
-    '<div class="period" style="margin-bottom:10px"><span class="lbl">' + esc(r.label) + ' · ' + r.sub + '</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn" id="t-dep">+ Dépense</button><button class="btn" id="t-old">+ Dépense passée</button><button class="btn" id="t-fact">+ Facture à venir</button></span></div>' +
+    '<div class="period" style="margin-bottom:10px"><span class="lbl">' + esc(r.label) + ' · ' + r.sub + '</span><span class="tbtns"><button class="btn" id="t-dep">+ Dépense</button><button class="btn" id="t-old">+ Dépense passée</button><button class="btn" id="t-fact">+ Facture à venir</button></span></div>' +
     (p.description ? '<p class="small muted" style="margin:-4px 0 12px">' + esc(p.description) + '</p>' : '') +
     '<div class="kpi" style="margin-bottom:10px;border-top-color:var(--turq)"><div class="lbl">Coût total depuis le ' + fmtD(first) + '</div><div class="v">' + fmtM(allTot) + ' <small class="muted" style="font-size:14px">CHF</small></div><div class="s">' + allT.length + ' dépense(s)' + (nHb ? ', dont ' + nHb + ' hors budget' : '') + '</div></div>' +
     '<div class="stats"><div class="kpi"><div class="lbl">Total période</div><div class="v">' + fmtM(total) + '</div><div class="s">' + paid.length + ' opération(s)</div></div><div class="kpi"><div class="lbl">Moyenne par mois</div><div class="v">' + fmtM(moy) + '</div><div class="s">sur ' + (Math.round(months * 10) / 10) + ' mois</div></div><div class="kpi"><div class="lbl">Coût annuel au rythme actuel</div><div class="v">' + fmtM(an) + '</div><div class="s">moyenne × 12</div></div><div class="kpi"><div class="lbl">12 derniers mois</div><div class="v">' + fmtM(y12) + '</div><div class="s">au ' + fmtD(t) + '</div></div></div>' +
@@ -2251,13 +2264,13 @@ function openQuick(preset = {}) {
       (st.kind === 'virement' ? '<div class="seg qkind" style="margin-top:6px">' + [['sortie', 'Sortie du compte'], ['entree', 'Entrée sur le compte']].map(([k, l]) => '<button data-sens="' + k + '" class="' + (st.sens === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' : '') +
       '<div class="qamount"><input type="number" id="q-mt" inputmode="decimal" step="0.05" min="0" placeholder="0.00" value="' + esc(st.montant) + '" aria-label="Montant"><span>CHF</span></div>' +
       '<label class="qdate">' + svgIcon('calendrier') + '<input type="date" id="q-date" value="' + st.date + '"><span id="q-dl">' + (st.date === today() ? 'Aujourd\'hui' : fut ? 'À venir' : 'Passé') + '</span></label>' +
-      (st.kind === 'depense' && st.rep === 'non' ? '<label class="check qhb"><input type="checkbox" id="q-hb"' + (st.hb ? ' checked' : '') + '><span><b>Hors budget</b><small>Ancienne dépense : compte seulement dans les tuiles, pas dans le solde ni le budget</small></span></label>' : '') +
+      (st.kind === 'depense' ? '<label class="check qhb"><input type="checkbox" id="q-hb"' + (st.hb ? ' checked' : '') + '><span><b>Hors budget</b><small>Ancienne dépense : compte seulement dans les tuiles, pas dans le solde ni le budget</small></span></label>' : '') +
       (st.hb ? '<div class="qhbtiles"><div class="lbl" style="margin-bottom:6px">Tuile(s)</div>' + tilePicker(st.postes) + '</div>' : '') +
       '<label class="f qcat">Catégorie<select id="q-cat"><option value="">Choisir une catégorie…</option>' + (top.length ? '<optgroup label="Les plus utilisées">' + top.map(c => '<option value="' + c.id + '"' + (st.cat === c.id ? ' selected' : '') + '>' + esc(c.nom) + '</option>').join('') + '</optgroup><optgroup label="Toutes les autres">' : '') + rest.map(c => '<option value="' + c.id + '"' + (st.cat === c.id ? ' selected' : '') + '>' + esc(c.nom) + '</option>').join('') + (top.length ? '</optgroup>' : '') + '</select></label>' +
-      (st.hb ? '' : '<div class="qrep"><span>' + uiIcon('repete') + 'Répéter</span><div class="seg">' + REP.map(([k, l]) => '<button data-r="' + k + '" class="' + (st.rep === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
-      (st.rep !== 'non' ? '<div class="qrep2"><label class="f">Jusqu\'au (facultatif)<input type="date" id="q-fin" value="' + st.fin + '"></label>' +
-        (st.kind === 'revenu' && st.rep === 'mois' ? '<label class="check"><input type="checkbox" id="q-paie"' + (st.paie ? ' checked' : '') + '> Le jour de paie (le ' + R().jourPaie + ', en décembre le ' + R().jourPaieDec + ')</label>' : '') +
-        '<p class="small muted" style="margin:4px 0 0">Première échéance le ' + fmtD(st.date) + ', puis ' + ({ mois: 'chaque mois', trimestre: 'chaque trimestre', annee: 'chaque année' })[st.rep] + (st.fin ? ' jusqu\'au ' + fmtD(st.fin) : '') + '.</p></div>' : '')) +
+      '<div class="qrep"><span>' + uiIcon('repete') + (st.hb ? 'Paiements échelonnés' : 'Répéter') + '</span><div class="seg">' + REP.map(([k, l]) => '<button data-r="' + k + '" class="' + (st.rep === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>' +
+      (st.rep !== 'non' ? '<div class="qrep2"><label class="f">' + (st.hb ? 'Dernier paiement le' : 'Jusqu\'au (facultatif)') + '<input type="date" id="q-fin" value="' + st.fin + '"></label>' +
+        (!st.hb && st.kind === 'revenu' && st.rep === 'mois' ? '<label class="check"><input type="checkbox" id="q-paie"' + (st.paie ? ' checked' : '') + '> Le jour de paie (le ' + R().jourPaie + ', en décembre le ' + R().jourPaieDec + ')</label>' : '') +
+        '<p class="small muted" id="q-repinfo" style="margin:4px 0 0">' + repInfo() + '</p></div>' : '') +
       '<details class="qmore"' + (st.more ? ' open' : '') + '><summary>Libellé, tuiles, compte, note</summary>' +
       '<label class="f">Libellé<input type="text" id="q-lib" value="' + esc(st.lib) + '" placeholder="ex. Coop Fribourg"></label><div id="q-sugg"></div>' +
       (st.hb ? '' : '<div class="lbl" style="margin:10px 0 6px">Tuiles</div>' + tilePicker(st.postes)) +
@@ -2267,7 +2280,9 @@ function openQuick(preset = {}) {
     $$('[data-k]', box).forEach(x => x.onclick = () => { read(); st.kind = x.dataset.k; if (!st.touchedCat) st.cat = ''; draw(); });
     $$('[data-sens]', box).forEach(x => x.onclick = () => { read(); st.sens = x.dataset.sens; draw(); });
     $('#q-cat', box).onchange = e => { read(); st.cat = e.target.value; st.touchedCat = true; if (!st.touchedTiles) autoTiles(); pickCat(); };
-    $$('[data-r]', box).forEach(x => x.onclick = () => { read(); st.rep = x.dataset.r; if (st.rep === 'mois' && st.kind === 'revenu' && isSalaryCat(st.cat)) st.paie = true; draw(); });
+    $$('[data-r]', box).forEach(x => x.onclick = () => { read(); st.rep = x.dataset.r; if (st.hb && st.rep !== 'non' && !st.fin) st.fin = today(); if (st.rep === 'mois' && st.kind === 'revenu' && isSalaryCat(st.cat)) st.paie = true; draw(); });
+    const upInfo = () => { const el = $('#q-repinfo', box); if (el) { read(); el.textContent = repInfo(); } };
+    $('#q-mt', box).addEventListener('input', upInfo); if ($('#q-fin', box)) $('#q-fin', box).addEventListener('change', upInfo);
     if ($('#q-hb', box)) $('#q-hb', box).onchange = e => { read(); st.hb = e.target.checked; st.hbTouched = true; draw(); };
     $('#q-date', box).onchange = () => { const v = $('#q-date', box).value; if (!okDate(v)) return; if (st.kind === 'depense' && st.rep === 'non' && !st.hbTouched && v < R().solde.date && !st.hb) { read(); st.date = v; st.hb = true; draw(); toast('Date avant votre solde de départ : cochée « Hors budget ».'); return; } st.date = v; $('#q-dl', box).textContent = v === today() ? 'Aujourd\'hui' : v > today() ? 'À venir' : 'Passé'; };
     $('.qmore', box).ontoggle = e => { st.more = e.target.open; };
@@ -2279,6 +2294,16 @@ function openQuick(preset = {}) {
     const s = $('#q-cat', box); if (s && s.value !== st.cat) s.value = st.cat;
     $$('.tilepick button', box).forEach(x => x.classList.toggle('on', st.postes.has(x.dataset.p)));
     const pv = $('#q-paie', box); if (pv && st.rep === 'mois' && isSalaryCat(st.cat) && !pv.checked) { pv.checked = true; st.paie = true; }
+  }
+  function seriesDates() {
+    const stp = STEP[st.rep]; if (!stp || !okDate(st.date) || !okDate(st.fin) || st.fin < st.date) return [];
+    const day = +st.date.slice(8), out = []; for (let k = 0; k < 600; k++) { const d = addMonths(st.date, stp * k, day); if (d > st.fin) break; out.push(d); } return out;
+  }
+  function repInfo() {
+    const lbl = ({ mois: 'chaque mois', trimestre: 'chaque trimestre', annee: 'chaque année' })[st.rep];
+    if (!st.hb) return 'Première échéance le ' + fmtD(st.date) + ', puis ' + lbl + (st.fin ? ' jusqu\'au ' + fmtD(st.fin) : '') + '.';
+    const ds = seriesDates(), mt = parseFloat(String(st.montant).replace(',', '.')) || 0;
+    return ds.length ? ds.length + ' paiements hors budget, ' + lbl + ', du ' + fmtD(ds[0]) + ' au ' + fmtD(ds[ds.length - 1]) + (mt ? ' · total ' + fmtM(mt * ds.length) + ' CHF' : '') + '.' : 'Indiquez la date du premier paiement (en haut) et celle du dernier.';
   }
   function autoTiles() { st.postes.clear(); for (const p of S.postes) if ((p.regles.categories || []).includes(st.cat)) st.postes.add(p.id); }
   function sugg() {
@@ -2307,6 +2332,15 @@ function openQuick(preset = {}) {
     const lib = st.lib.trim() || c.nom;
     for (const p of S.postes) if ((p.regles.mots_cles || []).some(k => kwMatch(lib, k)) && !st.touchedTiles && c.type !== 'interne') st.postes.add(p.id);
     const sens = st.kind === 'revenu' ? 'entree' : st.kind === 'virement' ? st.sens : 'sortie';
+    if (st.hb && st.kind === 'depense' && st.rep !== 'non') {
+      const ds = seriesDates(); if (!ds.length) return toast('Indiquez la date du dernier paiement (après le premier).');
+      const tiles = [...st.postes].filter(id => poste(id)); if (!tiles.length) return toast('Choisissez au moins une tuile.');
+      const serie = newId('serie');
+      ds.forEach(d => S.operations.push({ id: newId(), cree: Date.now(), date: d, montant: round2(-mt), type: c.type, categorie: c.id, libelle: lib, commercant: st.lib.trim() ? guessCommercant(st.lib) : '', compte: st.compte,
+        postes: tiles.slice(), remboursement: false, statut: d > today() ? 'avenir' : 'payee', note: st.note.trim(), hb: true, serie }));
+      save(); m.close(); render(); toast(ds.length + ' paiements ajoutés hors budget (' + fmtD(ds[0]) + ' → ' + fmtD(ds[ds.length - 1]) + '), total ' + fmtM(mt * ds.length) + ' CHF.');
+      return;
+    }
     if (st.rep === 'non') {
       const sign = sens === 'entree' ? 1 : (st.kind === 'depense' && st.remb ? 1 : -1);
       const o = { id: newId(), cree: Date.now(), date: st.date, montant: round2(sign * mt), type: c.type, categorie: c.id, libelle: lib, commercant: st.lib.trim() ? guessCommercant(st.lib) : '', compte: st.compte,

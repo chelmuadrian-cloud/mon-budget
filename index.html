@@ -439,6 +439,70 @@ button,select,input,summary{touch-action:manipulation}
 .qcat{margin-bottom:6px}.qcat select{font-size:16px;padding:11px 10px;min-height:46px}
 body{font-variant-numeric:tabular-nums}
 
+/* ---------- Lisibilité au quotidien (v7) ---------- */
+.morebtn{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--title);font-weight:700;font-size:15px;cursor:pointer}
+.morebtn svg.ico{width:22px;height:22px}
+.morebtn:active{transform:translateY(1px)}
+nav.tabs{background:var(--bg2);border-radius:12px;padding:4px;gap:4px;align-self:center}
+nav.tabs button{border:none!important;border-radius:9px;padding:9px 18px;font-size:15px;font-weight:700;color:var(--muted)}
+nav.tabs button.on{background:var(--card);color:var(--title);box-shadow:0 1px 3px rgba(0,0,0,.14),inset 0 -3px 0 var(--turq)}
+.top-in{padding-bottom:10px}
+.block-sub{margin:-2px 0 8px;color:var(--muted);font-size:13.5px}
+.chart text{font-size:11.5px}
+@media (max-width:720px){
+  body{font-size:16px}
+  .top-in{padding:10px 14px 10px;row-gap:10px}
+  .brand .h{font-size:19px}
+  nav.tabs{order:3;width:100%;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px}
+  nav.tabs button{padding:11px 6px;font-size:16.5px;min-height:48px;display:block}
+  main{padding-left:14px;padding-right:14px}
+  .today-chart{margin-left:-14px;margin-right:-14px}
+  .card.wide-chart{margin-left:-14px;margin-right:-14px}
+  .hero{padding:18px}
+  .hero-l{font-size:15.5px}
+  .hero-s{font-size:15px}
+  .hero-v{font-size:44px}
+  .block{padding:16px 16px 12px}
+  .block-h h2{font-size:20px}
+  .block-sub{font-size:14.5px}
+  .rows .row{grid-template-columns:56px minmax(0,1fr) auto;padding:13px 0;min-height:52px}
+  .rows .d{font-size:14.5px}
+  .rows .l{font-size:16.5px}
+  .rows .m{font-size:16px}
+  .catrow{grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;padding:12px 0}
+  .catrow .cn{font-size:16px}.catrow .cv{font-size:15px}
+  .tile .n{font-size:14px}.tile .a{font-size:16.5px}.tile .pic{width:38px;height:38px}
+  .btn{font-size:15px;min-height:42px;padding:8px 14px}
+  .btn.small{font-size:14px;min-height:38px;padding:6px 12px}
+  .seg button{font-size:15px;padding:9px 12px}
+  .jtop input{font-size:17px;padding:11px 12px}
+  .jd{font-size:14.5px;padding:9px 16px}
+  .jrow{padding:13px 16px;min-height:60px}
+  .jrow .l b{font-size:16.5px}.jrow .l small{font-size:13.5px}.jrow .m{font-size:16px}
+  .sumline{font-size:14px}
+  .menu button{padding:16px 6px;min-height:60px}
+  .menu b{font-size:17.5px}.menu small{font-size:14px}
+  .menu svg.ico{width:26px;height:26px}
+  .modal-h h2{font-size:21px}
+  label.f{font-size:14.5px}
+  label.f>input,label.f>select,label.f>textarea,input[type=text],input[type=number],input[type=date],input[type=search],select{font-size:17px}
+  .qcat select{font-size:17.5px;min-height:50px}
+  .qrep>span{font-size:16px}.qrep .seg button{font-size:15px;padding:10px 4px}
+  .qdate{font-size:15px}
+  .qmore summary{font-size:16px;padding:8px 0}
+  .seg.qkind button{font-size:16px;padding:10px}
+  .check{font-size:15.5px}
+  .tilepick button{font-size:14.5px;padding:7px 12px 7px 8px}
+  .empty-s{font-size:15.5px}
+  .toast{font-size:15px}
+  .chart text{font-size:12px}
+  .subnav .h{font-size:22px}
+}
+@media (max-width:370px){ .morebtn span{display:none} .hero-v{font-size:38px} }
+.rows .l,.jrow .l b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.3}
+.chart text{paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+.card .chart text,.modal .chart text{stroke:var(--card)}
+
 </style>
 </head>
 <body>
@@ -930,13 +994,13 @@ function chartSolde(el, serie, t, onHoverOps, opts = {}) {
   const g = cssVar('--graph') || '#14B8B0';
   if (past.length > 1) s += '<path d="M' + past.join('L') + 'L' + X(cut) + ',' + Y(y0) + 'L' + X(0) + ',' + Y(y0) + 'Z" fill="' + g + '" opacity=".08"/><polyline points="' + past.join(' ') + '" fill="none" stroke="' + g + '" stroke-width="2" stroke-linejoin="round"/>';
   if (fut.length > 1) s += '<polyline points="' + fut.join(' ') + '" fill="none" stroke="' + g + '" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round"/>';
-  if (ti >= 0) s += '<line x1="' + X(ti) + '" x2="' + X(ti) + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="' + cssVar('--title') + '" stroke-width="1" opacity=".5"/><text x="' + (X(ti) + 4) + '" y="' + (mt + 2) + '" style="fill:var(--title)">aujourd\'hui</text>';
+  if (ti >= 0) { const tx = X(ti), right = tx > W - 90; s += '<line x1="' + tx + '" x2="' + tx + '" y1="' + mt + '" y2="' + (H - mb) + '" stroke="' + cssVar('--title') + '" stroke-width="1" opacity=".5"/><text x="' + (right ? tx - 5 : tx + 5) + '" y="' + (H - mb - 6) + '" text-anchor="' + (right ? 'end' : 'start') + '" style="fill:var(--title)">aujourd\'hui</text>'; }
   // point le plus bas (à venir si possible)
   let lo = -1; for (let i = Math.min(cut + 1, n - 1); i < n; i++) if (lo < 0 || serie[i].b < serie[lo].b) lo = i;
   if (lo < 0 || cut >= n - 1) { lo = 0; for (let i = 0; i < n; i++) if (serie[i].b < serie[lo].b) lo = i; }
-  const lx = X(lo), ly = Y(serie[lo].b), anchor = lx > W - 160 ? 'end' : 'start';
+  const lx = X(lo), ly = Y(serie[lo].b), anchor = lx > W - 170 ? 'end' : 'start';
   s += '<circle cx="' + lx + '" cy="' + ly + '" r="4.5" fill="' + (serie[lo].b < 0 ? cssVar('--danger') : g) + '" stroke="' + cssVar('--card') + '" stroke-width="2"/>';
-  s += '<text x="' + (lx + (anchor === 'end' ? -8 : 8)) + '" y="' + (ly + 16) + '" text-anchor="' + anchor + '" style="fill:var(--title);font-weight:500">point bas ' + fmtM(serie[lo].b) + ' · ' + fmtDs(serie[lo].d) + '</text>';
+  s += '<text x="' + (lx + (anchor === 'end' ? -8 : 8)) + '" y="' + (ly + 18 > H - mb - 18 ? ly - 10 : ly + 18) + '" text-anchor="' + anchor + '" style="fill:var(--title);font-weight:600">point bas ' + fmtM(serie[lo].b) + ' · ' + fmtDs(serie[lo].d) + '</text>';
   s += '<line id="hvl" x1="0" x2="0" y1="' + mt + '" y2="' + (H - mb) + '" stroke="' + cssVar('--muted') + '" stroke-dasharray="2 2" visibility="hidden"/><circle id="hvc" r="4" fill="' + g + '" visibility="hidden"/>';
   s += '<rect x="' + ml + '" y="' + mt + '" width="' + (W - ml - mr) + '" height="' + (H - mt - mb) + '" fill="transparent" id="hov"/></svg><div class="tip hidden"></div>';
   el.innerHTML = s;
@@ -1142,7 +1206,7 @@ function startApp() {
   if (!U.pivot) U.pivot = { rows: 'categorie', cols: 'mois', val: 'somme', scope: 'depenses', from: today().slice(0, 4) + '-01-01', to: today(), cats: [], tiles: [], statut: 'payee', pct: false };
   document.body.innerHTML = '<header class="top"><div class="top-in"><div class="brand"><img src="' + ICONE_APP + '" alt=""><span class="h">Mon budget</span></div><nav class="tabs">' +
     [['today', 'Aujourd\'hui'], ['journal', 'Journal']].map(([k, l]) => '<button data-tab="' + k + '">' + l + '</button>').join('') +
-    '</nav><div class="top-right"><button class="iconbtn" id="btnMore" title="Plus" aria-label="Plus">' + uiIcon('menu') + '</button></div></div></header><main id="main"></main>' +
+    '</nav><div class="top-right"><button class="morebtn" id="btnMore" aria-label="Menu">' + uiIcon('menu') + '<span>Menu</span></button></div></div></header><main id="main"></main>' +
     '<button class="fab" id="btnAdd" aria-label="Ajouter" title="Ajouter">+</button>';
   $$('nav.tabs button').forEach(b => b.onclick = () => goTab(b.dataset.tab));
   $('#btnMore').onclick = openMore;
@@ -1167,7 +1231,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '6 · 17.12.2026';
+const APP_VERSION = '7 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -1942,7 +2006,7 @@ function renderToday(main) {
 
   // prochains paiements
   const upc = evenements(addDays(t, 62)).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : y.montant - x.montant);
-  h += '<section class="block"><div class="block-h"><h2>Prochains paiements</h2>' + (upc.length > 5 ? '<button class="btn ghost small" id="allupc">Tout voir (' + upc.length + ')</button>' : '') + '</div>' +
+  h += '<section class="block"><div class="block-h"><h2>Transactions</h2>' + (upc.length > 5 ? '<button class="btn ghost small" id="allupc">Tout voir (' + upc.length + ')</button>' : '') + '</div>' +
     (upc.length ? '<div class="rows">' + upc.slice(0, 5).map((o, i) => '<button class="row" data-u="' + i + '"><span class="d">' + fmtDs(o.date) + '</span><span class="l">' + esc(o.libelle) + (o.virtual ? ' ' + uiIcon('repete', 'mini') : '') + '</span><span class="m' + (o.montant > 0 ? ' pos' : '') + '">' + fmtM(o.montant, { plus: true }) + '</span></button>').join('') + '</div>'
       : '<p class="empty-s">Rien de prévu. Ajoutez votre salaire, vos factures et vos charges avec le bouton +.</p>') + '</section>';
 
@@ -1955,7 +2019,7 @@ function renderToday(main) {
   const byCat = new Map(); paidB.forEach(o => { if (o.type === 'depense') byCat.set(o.categorie, (byCat.get(o.categorie) || 0) - o.montant); });
   const top = [...byCat].filter(x => x[1] > 0.004).sort((a, z) => z[1] - a[1]).slice(0, 5);
   const totDep = round2([...byCat.values()].reduce((s, v) => s + v, 0));
-  h += '<section class="block"><div class="block-h"><h2>Ce mois-ci</h2><span class="small muted">' + fmtDs(b.start) + ' – ' + fmtDs(b.end) + ' · ' + fmtM(totDep, { dec: 0 }) + ' CHF dépensés</span></div>' +
+  h += '<section class="block"><div class="block-h"><h2>Ce mois-ci</h2></div><p class="block-sub">' + fmtM(totDep, { dec: 0 }) + ' CHF dépensés · du ' + fmtDs(b.start) + ' au ' + fmtDs(b.end) + '</p>' +
     (top.length ? '<div class="cats">' + top.map(([id, v]) => { const c = cat(id) || {}, bu = c.budget ? budgetFor(c, null, { mode: 'paie' }) : null; const w = bu ? Math.min(100, v / bu * 100) : 100;
       return '<button class="catrow" data-c="' + esc(id) + '"><span class="cn">' + esc(catNom(id)) + '</span><span class="cb"><i style="width:' + w + '%;background:' + (bu && v > bu ? 'var(--danger)' : (c.couleur || 'var(--graph)')) + '"></i></span><span class="cv">' + fmtM(v, { dec: 0 }) + (bu ? '<small> / ' + fmtM(bu, { dec: 0 }) + '</small>' : '') + '</span></button>'; }).join('') + '</div>'
       : '<p class="empty-s">Aucune dépense ce mois-ci.</p>') +

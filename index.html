@@ -522,6 +522,13 @@ html:not([data-theme="nuit"]) nav.tabs button.on{background:#0B1F33;color:#F4FBF
 .rows-m+.row{border-top:none}
 .rows>.rows-m:first-child{border-top:none;padding-top:2px}
 @media (max-width:720px){ .today-chart{margin-left:-4px!important;margin-right:-4px!important} }
+.chart-scroll{margin:-6px 0 14px}
+.chart-scroll input[type=range]{width:100%;height:28px;accent-color:var(--turq);background:transparent;margin:0}
+.cs-l{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin-top:-2px}
+.cs-l #tsl{color:var(--title);font-weight:600}
+.cs-a{font-size:12.5px}
+#tsnow{display:block;margin:4px auto 0}
+@media (max-width:720px){ .cs-l{font-size:14px} }
 
 </style>
 </head>
@@ -1253,7 +1260,7 @@ addEventListener('popstate', () => {
   HIST.lastBack = Date.now(); toast('Appuyez encore une fois sur retour pour quitter.');
   history.pushState({ g: 1 }, '');
 });
-const APP_VERSION = '11 · 17.12.2026';
+const APP_VERSION = '12 · 17.12.2026';
 const SUB = { stats: 'Statistiques', charges: 'Charges fixes', reglages: 'Réglages' };
 function goTab(t) { U.tab = t; U.sel.clear(); U.jSel = false; render(); scrollTo(0, 0); }
 function render() {
@@ -2025,7 +2032,14 @@ function renderToday(main) {
   let to = addDays(rv.np, 5); if (to < addDays(t, 30)) to = addDays(t, 30);
   const serie = serieSolde(from, to), al = negAlerts(serie, t);
   if (al && al.cross) h += '<div class="alertbox">' + uiIcon('alerte') + '<div>Sous zéro le <b>' + fmtD(al.cross.d) + '</b> (' + fmtM(al.cross.b) + ') à cause de ' + causeOf(al.cross) + '.</div></div>';
-  h += '<div class="chart today-chart" id="tchart"></div>';
+  // fenêtre du graphique déplaçable : barre de défilement vers le passé ou l'avenir
+  const span = daysBetween(from, to);
+  const firstD = S.operations.reduce((mn, o) => okDate(o.date) && o.date < mn ? o.date : mn, R().solde.date);
+  let minS = addDays(t, -365); if (minS < addDays(firstD, -7)) minS = addDays(firstD, -7); if (minS > from) minS = from;
+  const maxS = addDays(addMonths(t, 18), -span), total = Math.max(daysBetween(minS, maxS), 1), defOff = daysBetween(minS, from);
+  if (U.chartOff == null || U.chartOff > total || U.chartDef !== defOff) { U.chartOff = defOff; U.chartDef = defOff; }
+  h += '<div class="chart today-chart" id="tchart"></div><div class="chart-scroll"><input type="range" id="tscroll" min="0" max="' + total + '" step="1" value="' + U.chartOff + '" aria-label="Faire défiler le graphique dans le temps">' +
+    '<div class="cs-l"><span class="cs-a">‹ passé</span><span id="tsl"></span><span class="cs-a">avenir ›</span></div><button class="btn ghost small" id="tsnow">Revenir à aujourd\'hui</button></div>';
 
   // prochains paiements
   const upTo = addMonths(t, 3), upc = evenements(upTo).filter(o => (o.virtual || o.statut === 'avenir') && o.date > t).sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : y.montant - x.montant);
@@ -2059,7 +2073,16 @@ function renderToday(main) {
   $$('[data-tile]').forEach(x => x.onclick = () => { U.period = { mode: 'paie', anchor: t }; openTile(x.dataset.tile); });
   $$('[data-c]').forEach(x => x.onclick = () => openOpsList(catNom(x.dataset.c) + ' · ce mois-ci', paidB.filter(o => o.categorie === x.dataset.c)));
   $('#gostats').onclick = () => { U.period = { mode: 'paie', anchor: t }; goTab('stats'); };
-  chartSolde($('#tchart'), serie, t, q => q.ops.length && openOpsList('Opérations du ' + fmtD(q.d), q.ops), { h: 190 });
+  const drawChart = () => {
+    const s0 = addDays(minS, U.chartOff), e0 = addDays(s0, span);
+    chartSolde($('#tchart'), U.chartOff === defOff ? serie : serieSolde(s0, e0), t, q => q.ops.length && openOpsList('Opérations du ' + fmtD(q.d), q.ops), { h: 190 });
+    $('#tsl').textContent = fmtD(s0).slice(0, 6) + s0.slice(2, 4) + ' – ' + fmtD(e0).slice(0, 6) + e0.slice(2, 4);
+    $('#tsnow').classList.toggle('hidden', U.chartOff === defOff);
+  };
+  let raf = 0;
+  $('#tscroll').oninput = e => { U.chartOff = +e.target.value; cancelAnimationFrame(raf); raf = requestAnimationFrame(drawChart); };
+  $('#tsnow').onclick = () => { U.chartOff = defOff; $('#tscroll').value = defOff; drawChart(); };
+  drawChart();
 }
 
 /* ================= Journal ================= */

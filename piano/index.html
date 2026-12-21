@@ -76,7 +76,7 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 #start .st{font-size:46px;color:var(--ink)}
 @media(max-height:560px){#tip{display:none}#kbPlay{height:110px}}
 @media(max-width:700px){#bar{flex-wrap:nowrap}#bar button,#ctl button,#ctl select{flex:none}#ctl{flex-wrap:nowrap;overflow-x:auto}#kbPlay{height:20vh}}
-@media(max-height:480px){#bar{padding:4px 12px;flex-wrap:nowrap}#bar button,#ctl button,#ctl select{min-height:40px;padding:4px 12px;flex:none}#bar h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#prog{height:4px}#ctl{flex-wrap:nowrap;overflow-x:auto;padding:4px 12px}#staffBox{min-height:100px}#play:not(.o) #ctl{display:none}#opt[hidden]{display:block!important}#kbPlay{height:23vh;min-height:74px;border-top-width:5px}#msg{top:2px;font-size:17px}#start{gap:8px;padding:6px}#start .st{font-size:32px}}
+@media(max-height:480px){#bar{padding:2px 12px;flex-wrap:nowrap}#bar button,#ctl button,#ctl select{min-height:40px;padding:4px 12px;flex:none}#bar h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#prog{height:4px}#ctl{flex-wrap:nowrap;overflow-x:auto;padding:4px 12px}#staffBox{min-height:100px}#play:not(.o) #ctl{display:none}#opt[hidden]{display:block!important}#play.sol #kbPlay{height:17vh;min-height:56px}#kbPlay{height:23vh;min-height:74px;border-top-width:5px}#msg{top:2px;font-size:17px}#start{gap:8px;padding:6px}#start .st{font-size:32px}}
 </style>
 <div id="bar"><button id="back" aria-label="Retour aux leçons">Retour</button><h2 id="ttl"></h2><button id="opt" aria-expanded="false" hidden>Options</button><button id="src">Connecter</button></div>
 <div id="prog"><i></i></div>
@@ -84,7 +84,7 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 <div id="staffBox"><canvas id="staff" aria-label="Partition"></canvas><div id="msg" role="status"></div>
 <div id="start"><div class="st" id="resSt" hidden></div><h2 id="stT"></h2><p id="stP"></p><div class="row" id="stB" style="justify-content:center"></div></div></div>
 <div id="ctl">
-<select id="view" aria-label="Affichage"><option value="easy">Vue facile</option><option value="staff">Partition</option></select>
+<select id="view" aria-label="Affichage"><option value="staff">Partition</option><option value="easy">Blocs</option></select>
 <button id="mWait" aria-pressed="true">M’attendre</button><button id="mTempo" aria-pressed="false">En rythme</button>
 <select id="speed" aria-label="Vitesse"><option value=".3">30 %</option><option value=".5" selected>50 %</option><option value=".7">70 %</option><option value=".85">85 %</option><option value="1">100 %</option></select>
 <select id="hands" aria-label="Mains"><option value="RL">Deux mains</option><option value="R">Main droite</option><option value="L">Main gauche</option></select>
@@ -172,7 +172,7 @@ const MN=[0,0,1,1,2,3,3,4,4,5,5,6];
 function mName(m){const b=[1,3,6,8,10].includes(m%12);return(S.nom=='en'?EN:FR)[MN[m%12]]+(b?'♯':'')}
 
 /* ---------- Sauvegarde ---------- */
-const KEY='monpiano1',S={view:'easy',nom:'fr',lat:110,names:true,best:{},days:{}};
+const KEY='monpiano1',S={vue:'staff',nom:'fr',lat:110,names:true,best:{},days:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 function day(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 let ref=null,busy=Promise.resolve();
@@ -273,7 +273,7 @@ function setup(L){const R=parse(L.r,'R',L),G=parse(L.l,'L',L),h=$('hands').value
  const steps=[...by.values()].sort((a,b)=>a.t-b.t),ms=[...R,...G].flatMap(n=>n.ns.map(p=>p.m));let lo=Math.min(...ms),hi=Math.max(...ms);lo-=lo%12;hi+=11-hi%12;if(hi-lo<20)lo>=60?lo-=12:hi+=12;
  const min=Math.min(...[...R,...G].map(n=>n.dur));
  P={L,R,G,steps,auto,lo,hi,end:Math.max(R.end||0,G.end||0),i:0,pos:-1,run:false,demo:false,err:0,hit:0,tot:steps.reduce((a,s)=>a+s.ns.length,0),mode:P?.mode||'wait',min,loop:null,poly:(sel=='RL'&&!!(L.r&&L.l))||steps.some(s=>s.ns.length>1),t0:now()};
- $('loop').setAttribute('aria-pressed',false);beam(R);beam(G);kick()}
+ $('loop').setAttribute('aria-pressed',false);beam(R,L);beam(G,L);kick()}
 function reset(from=0){P.i=P.steps.findIndex(s=>s.t>=from-1e-6);if(P.i<0)P.i=0;for(const s of P.steps)if(s.t>=from-1e-6)for(const n of s.ns){n.hit=0;n.n.st=0}
  P.beat=null;P.played=new Set();P.last=now()}
 let wl=null;async function awake(){try{if(!wl||wl.released)wl=await navigator.wakeLock.request('screen')}catch(e){}}
@@ -305,19 +305,18 @@ function panel(t,p,bs,st){$('stT').textContent=t;$('stP').textContent=p;$('stP')
  $('stB').replaceChildren(...bs.map(([x,f,m])=>{const b=document.createElement('button');b.textContent=x;if(m)b.className='main';b.onclick=()=>f();return b}));$('start').hidden=false}
 
 /* ---------- Partition ---------- */
-function beam(A){A.groups=[];let g=[];const flush=()=>{if(g.length>1){A.groups.push(g);g.forEach(n=>n.bm=1)}g=[]};
- for(const n of A){const ok=!n.rest&&n.dur<=.5;if(!ok){flush();continue}if(g.length&&Math.floor(n.t+1e-6)!=Math.floor(g[0].t+1e-6))flush();g.push(n)}flush()}
-function page(use){const L=P.L,pk=L.pick||0,b=L.b,need=Math.max(60,44/P.min),u=b<2?.5:1;let n=Math.floor(use/(b*need));n=Math.max(1,Math.min(n,Math.floor(8/b)||1,b<2?4:2));
- const now_=P.run&&P.mode=='wait'&&!P.demo?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos,P.end-.01)),k=Math.max(0,Math.floor((now_-pk+1e-6)/(n*b))),st=k?pk+k*n*b:0,en=pk+(k+1)*n*b,more=en<P.end-1e-6?u:0;
- return{st,en,more,cur:now_,ppb:use/(en-st+(more||.15))}}
-function draw(){S.view=='staff'?drawStaff():drawEasy()}
-/* Vue facile : lignes fixes. La ligne terminée est remplacée par la suivante, jamais celle qu'on joue. */
-function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
- const pk=P.L.pick||0,b=P.L.b,u=b<2?.5:1,use=w-24,need=Math.max(46,34/P.min),rows=[[P.R,'R'],[P.G,'L']].filter(r=>r[0].length),live=P.run&&(P.mode=='tempo'||P.demo);
+function beam(A,L){const gi=t=>Math.floor((t-(L.pick||0)+1e-6)/(L.b<2?L.b:1));A.groups=[];let g=[];const flush=()=>{if(g.length>1){A.groups.push(g);g.forEach(n=>n.bm=1)}g=[]};
+ for(const n of A){const ok=!n.rest&&n.dur<=.5;if(!ok){flush();continue}if(g.length&&gi(n.t)!=gi(g[0].t))flush();g.push(n)}flush()}
+function draw(){$('play').classList.toggle('sol',S.vue=='staff');S.vue=='staff'?drawStaff():drawEasy()}
+function layout(use,mq,ms,h,tall){const pk=P.L.pick||0,b=P.L.b,need=Math.max(mq,ms/P.min),rows=[[P.R,'R'],[P.G,'L']].filter(r=>r[0].length),live=P.run&&(P.mode=='tempo'||P.demo);
  let n=Math.min(Math.floor(use/(b*need)),Math.floor(8/b));if(n<1)n=b==4&&use<b*need*.75?.5:1;
- const len=n*b,ppb=use/(len+pk),cur=P.run&&!live?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos+1e-4,P.end-.01)),lineOf=t=>Math.max(0,Math.floor((t-pk+1e-6)/len)),q=lineOf(cur),S_=h/rows.length>240?3:2,sh=h/S_;
+ const len=n*b,ppb=use/(len+pk),cur=P.run&&!live?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos+1e-4,P.end-.01)),q=Math.max(0,Math.floor((cur-pk+1e-6)/len)),S_=h/rows.length>tall?3:2;
  let bs=-1,be=0;const T=P.times||(P.times=[...new Set([...P.R,...P.G].filter(n=>!n.rest).map(n=>n.t))].sort((x,y)=>x-y));
  if(P.run&&(!live||P.pos>=-.02)){for(let i=0;i<T.length;i++)if(T[i]<=cur+1e-3){bs=T[i];be=T[i+1]??P.end}if(!live)be=P.steps[P.i+1]?.t??P.end;be=Math.min(be,bs+1)}
+ return{pk,b,len,ppb,q,S_,bs,be,rows,live}}
+/* Blocs : lignes fixes. La ligne terminée est remplacée par la suivante, jamais celle qu'on joue. */
+function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
+ const{pk,b,len,ppb,q,S_,bs,be,rows,live}=layout(w-24,46,34,h,240),sh=h/S_;
  for(let k=q;k<q+S_;k++){const st=k?pk+k*len:0,en=Math.min(P.end,pk+(k+1)*len);if(st>=P.end-1e-6)continue;
   const y0=(k%S_)*sh+4,H0=sh-8,X=t=>12+(t-st+(k?pk:0))*ppb,act=k==q;
   g.fillStyle=COL.line;g.globalAlpha=act?.55:.25;g.beginPath();g.roundRect(X(st)-6,y0,(en-st)*ppb+12,H0,12);g.fill();g.globalAlpha=1;
@@ -331,39 +330,46 @@ function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,
      g.globalAlpha=fade;g.beginPath();g.roundRect(x,y+1,bw,ch-2,Math.min(12,ch/3,bw/2));g.fillStyle=full?cc:COL.bg;g.fill();if(!full){g.lineWidth=1.5;g.strokeStyle=cc;g.stroke()}
      if(S.names){const tx=ps.map(nm).join(' ');let fs=Math.min(28,ch*.6,one?99:bw*.42);const F=v=>g.font='900 '+v+'px Figtree,sans-serif';F(fs);const tw=g.measureText(tx).width;if(tw>bw-4)F(fs*=(bw-4)/tw);const f=!one&&p.f&&ch>44&&fs>13;g.fillStyle=full?COL.bg:cc;g.textAlign='center';g.fillText(tx,x+bw/2,y+ch/2+fs*.35-(f?ch*.14:0));if(f){g.font='700 13px Figtree,sans-serif';g.fillText((bw>70?'doigt ':'')+p.f,x+bw/2,y+ch*.86)}}
      g.globalAlpha=1})}})}}
+/* Partition : lignes fixes. La ligne terminée laisse place à la suite, celle qu'on joue ne bouge jamais. */
 function drawStaff(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
- const tr=!!P.L.r,ba=!!P.L.l,both=tr&&ba,s=Math.max(6,Math.min(19,h/(both?22:13))),hh=both?14*s:4*s,top=(h-hh)/2+(tr&&!ba?-s*.5:0),yT=top+4*s,yB=both?top+14*s:top+4*s;
- const cx=7.2*s,G_=page(w-cx-s),ppb=G_.ppb,live=P.run&&(P.mode=='tempo'||P.demo),X=t=>cx+(t-G_.st)*ppb,vis=t=>t>=G_.st-1e-6&&t<G_.en+G_.more-1e-6,Y=(d,hand)=>hand=='R'?yT-(d-30)*s/2:yB-(d-18)*s/2;
- g.strokeStyle=COL.soft;g.lineWidth=1;const lines=y=>{for(let i=0;i<5;i++){g.beginPath();g.moveTo(0,y-i*s);g.lineTo(w,y-i*s);g.stroke()}};if(tr)lines(yT);if(ba)lines(yB);
+ const tr=!!P.L.r,ba=!!P.L.l,both=tr&&ba,units=both?18.8:tr?11.8:11.5,n0=h/(both?2:1)>240&&h>420?3:2,s=Math.max(5,Math.min(both?12:15,h/n0/units,w/28)),cx=7*s,O=layout(w-cx-1.2*s,Math.max(38,4.2*s),Math.max(34,3.4*s),h,both?240:420);
+ for(let k=O.q;k<O.q+O.S_;k++)system(g,w,h,s,cx,O,k,tr,ba,both,units)}
+function system(g,w,h,s,cx,O,k,tr,ba,both,units){const st=k?O.pk+k*O.len:0,en=Math.min(P.end,O.pk+(k+1)*O.len);if(st>=P.end-1e-6)return;
+ const sh=h/O.S_,ys=(k%O.S_)*sh,act=k==O.q,top=ys+(sh-units*s)/2+(both?2.4:tr?2.8:3.5)*s,yT=top+4*s,yB=both?top+13*s:top+4*s,ppb=O.ppb,fd=act?1:.6;
+ const X=t=>cx+s*.6+(t-st)*ppb,vis=t=>t>=st-1e-6&&t<en-1e-6,xe=X(en)-s*1.3,Y=(d,hand)=>hand=='R'?yT-(d-30)*s/2:yB-(d-18)*s/2;
+ g.globalAlpha=fd;
+ if(k%O.S_){g.fillStyle=COL.line;g.fillRect(0,ys-.75,w,1.5)}
+ g.strokeStyle=COL.soft;g.lineWidth=1;const lines=y=>{for(let i=0;i<5;i++){g.beginPath();g.moveTo(s*.4,y-i*s);g.lineTo(xe,y-i*s);g.stroke()}};
 const y0=tr?yT-4*s:yB-4*s,y1=ba?yB:yT,pk=P.L.pick||0;
- for(let t=pk;t<=P.end+1e-6;t+=P.L.b){const x=X(t)-s*1.3;if(t<=G_.st+1e-6||t>G_.en+1e-6)continue;g.lineWidth=t>=P.end-1e-6?4:1.2;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke()}
- if(P.loop){g.fillStyle='#ffd02e33';g.fillRect(X(P.loop[0])-s*1.3,0,(P.loop[1]-P.loop[0])*ppb,h)}
- g.fillStyle='#ffd02e';g.globalAlpha=.55;g.beginPath();g.roundRect(X(live?P.pos:G_.cur)-s*(live?.3:1.2),y0-3*s,s*(live?.6:2.4),y1-y0+6*s,s*.3);if(P.run)g.fill();g.globalAlpha=1;
+ for(let t=pk;t<=P.end+1e-6;t+=P.L.b){const x=X(t)-s*1.3;if(t<=st+1e-6||t>en+1e-6)continue;g.lineWidth=t>=P.end-1e-6?4:1.2;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke()}
+ if(P.loop){const a=Math.max(st,P.loop[0]),z=Math.min(en,P.loop[1]);if(z>a){g.fillStyle='#ffd02e33';g.fillRect(X(a)-s*1.2,ys+2,(z-a)*ppb,sh-4)}}
+ if(vis(O.bs)){g.fillStyle='#ffd02e';g.globalAlpha=.75;g.beginPath();g.roundRect(X(O.bs)-s*1.35,ys+3,s*2.7,sh-6,s*.6);g.fill();g.globalAlpha=fd}
+ g.lineWidth=1;g.strokeStyle=COL.soft;if(tr)lines(yT);if(ba)lines(yB);g.lineWidth=1.5;g.beginPath();g.moveTo(s*.4,y0);g.lineTo(s*.4,y1);g.stroke();
  for(const A of[P.R,P.G]){const H=A===P.R?'R':'L',base=H=='R'?34:22,yb=H=='R'?yT:yB,col0=H=='R'?COL.r:COL.l;
   const colOf=(n,p)=>n.ghost?COL.soft:p.st==1&&hitOf(n,p)==1?COL.ok:hitOf(n,p)==-1?COL.no:col0;
   const dirOf=ns=>{const d=ns.flatMap(n=>n.ns.map(p=>p.d));return d.reduce((a,b)=>a+b,0)/d.length<base?-1:1};
+  const under=n=>{const G=A.groups.find(G=>G.includes(n));return dirOf(G)<0?0:Math.max(...G.flatMap(m=>m.ns.map(p=>Y(p.d,H))))+2.5*s+Math.max(9,1.2*s)};
   for(const n of A){const x=X(n.t);if(!vis(n.t))continue;
    if(n.rest){g.fillStyle=COL.soft;g.textAlign='center';g.font=4*s+'px "Noto Music","Apple Symbols",serif';const full=n.dur>=P.L.b;
     if(full||n.dur==2){g.fillRect(x-s*.7,full?yb-3*s:yb-2.5*s,s*1.4,s*.5)}else g.fillText(n.dur>=1?'\u{1D13D}':n.dur>=.5?'\u{1D13E}':'\u{1D13F}',x,yb-s*.9);continue}
-   const ys=n.ns.map(p=>Y(p.d,H)),dir=n.dir||dirOf([n]);g.globalAlpha=n.ghost?.45:1;
-   n.ns.forEach((p,i)=>{const y=ys[i],c=colOf(n,p);g.strokeStyle=COL.soft;g.lineWidth=1.2;
+   const ys_=n.ns.map(p=>Y(p.d,H)),dir=n.dir||dirOf([n]);g.globalAlpha=n.ghost?.45:fd;
+   n.ns.forEach((p,i)=>{const y=ys_[i],c=colOf(n,p);g.strokeStyle=COL.soft;g.lineWidth=1.2;
     for(let d=base-6;d>=p.d;d-=2)led(Y(d,H));for(let d=base+6;d<=p.d;d+=2)led(Y(d,H));
     function led(q){g.beginPath();g.moveTo(x-s,q);g.lineTo(x+s,q);g.stroke()}
     g.fillStyle=g.strokeStyle=c;g.save();g.translate(x,y);g.rotate(-.35);g.beginPath();g.ellipse(0,0,s*.66,s*.47,0,0,7);if(n.dur>=2){g.lineWidth=s*.2;g.stroke()}else g.fill();g.restore();
     if([1.5,3,.75].includes(n.dur)){g.beginPath();g.arc(x+s*1.15,y-((p.d%2)?0:s*.25),s*.17,0,7);g.fill()}
     if(p.a){g.font='700 '+s*1.9+'px "Noto Music","Apple Symbols",sans-serif';g.textAlign='right';g.fillText(p.a=='#'?'♯':'♭',x-s*.8,y+s*.6)}});
-   const top1=Math.min(...ys),bot=Math.max(...ys);g.strokeStyle=g.fillStyle=colOf(n,n.ns[0]);
+   const top1=Math.min(...ys_),bot=Math.max(...ys_);g.strokeStyle=g.fillStyle=colOf(n,n.ns[0]);
    if(n.dur<4&&!n.bm){g.lineWidth=s*.14;const sx=x-dir*s*.6,e=dir<0?top1-3.3*s:bot+3.3*s;g.beginPath();g.moveTo(sx,dir<0?bot:top1);g.lineTo(sx,e);g.stroke();
     for(let k=0;k<(n.dur<=.25?2:n.dur<=.5?1:0);k++){g.lineWidth=s*.25;g.beginPath();g.moveTo(sx,e-dir*k*s*.8);g.quadraticCurveTo(sx+s*.9,e-dir*(k*s*.8+s*.7),sx+s*.7,e-dir*(k*s*.8+s*1.6));g.stroke()}}
-   if(S.names){g.fillStyle=COL.ink;g.textAlign='center';g.font='700 '+Math.max(11,s*(n.dur<=.25?.95:1.1))+'px Figtree,sans-serif';const ly=H=='R'?yT+(both?3.6:4.4)*s:yB+4*s;if(n.ns.length==1)g.fillText(nm(n.ns[0]),x,ly);else g.fillText(n.ns.map(nm).join(' '),x,ly)}
-   g.globalAlpha=1}
-  for(const G of A.groups){const xs=G.map(n=>X(n.t));if(!vis(G[0].t))continue;const dir=dirOf(G),all=G.flatMap(n=>n.ns.map(p=>Y(p.d,H))),e=dir<0?Math.min(...all)-3.1*s:Math.max(...all)+3.1*s,o=-dir*s*.6;
-   g.globalAlpha=G[0].ghost?.45:1;g.strokeStyle=g.fillStyle=G[0].ghost?COL.soft:col0;g.lineWidth=s*.14;G.forEach((n,i)=>{const q=n.ns.map(p=>Y(p.d,H));g.beginPath();g.moveTo(xs[i]+o,dir<0?Math.max(...q):Math.min(...q));g.lineTo(xs[i]+o,e);g.stroke()});
-   g.fillRect(xs[0]+o,e-(dir<0?0:s*.45),xs[xs.length-1]-xs[0],s*.45);for(let i=0;i<G.length-1;i++)if(G[i].dur<=.25&&G[i+1].dur<=.25)g.fillRect(xs[i]+o,e+(dir<0?s*.7:-s*1.15),xs[i+1]-xs[i],s*.45);g.globalAlpha=1}}
- if(G_.more){g.globalAlpha=.6;g.fillStyle=COL.bg;g.fillRect(X(G_.en)-s*1.1,0,w,h);g.globalAlpha=1}
- const cw=5*s;g.fillStyle=COL.bg;g.fillRect(0,0,cw,h);g.strokeStyle=COL.soft;g.lineWidth=1;const cl=y=>{for(let i=0;i<5;i++){g.beginPath();g.moveTo(0,y-i*s);g.lineTo(cw,y-i*s);g.stroke()}};
- g.fillStyle=COL.ink;g.textAlign='left';g.font=4*s+'px "Noto Music","Apple Symbols",serif';if(tr){cl(yT);g.fillText('\u{1D11E}',s*.5,yT-s*.02)}if(ba){cl(yB);g.fillText('\u{1D122}',s*.5,yB-s*.02)}
- g.textAlign='center';g.font='900 '+2.3*s+'px Figtree,sans-serif';const sg=P.L.b==1.5?[3,8]:[P.L.b,4];for(const y of[...(tr?[yT]:[]),...(ba?[yB]:[])]){g.fillText(sg[0],cw-s*.9,y-2.15*s);g.fillText(sg[1],cw-s*.9,y-.15*s)}}
+   if(S.names){g.fillStyle=COL.ink;g.textAlign='center';g.font='700 '+Math.max(10.5,s*(n.dur<=.25?1:1.15))+'px Figtree,sans-serif';const bt=Math.max(...ys_),ly=Math.max(H=='R'?yT+3.1*s:yB+2.2*s,bt+1.75*s,n.bm?under(n):0);if(n.ns.length==1)g.fillText(nm(n.ns[0]),x,ly);else g.fillText(n.ns.map(nm).join(' '),x,ly)}
+   g.globalAlpha=fd}
+  for(const G of A.groups){const xs=G.map(n=>X(n.t));if(!vis(G[0].t))continue;const dir=dirOf(G),all=G.flatMap(n=>n.ns.map(p=>Y(p.d,H))),e=dir<0?Math.min(...all)-2.9*s:Math.max(...all)+2.5*s,o=-dir*s*.6;
+   g.globalAlpha=G[0].ghost?.45:fd;g.strokeStyle=g.fillStyle=G[0].ghost?COL.soft:col0;g.lineWidth=s*.14;G.forEach((n,i)=>{const q=n.ns.map(p=>Y(p.d,H));g.beginPath();g.moveTo(xs[i]+o,dir<0?Math.max(...q):Math.min(...q));g.lineTo(xs[i]+o,e);g.stroke()});
+   g.fillRect(xs[0]+o,e-(dir<0?0:s*.45),xs[xs.length-1]-xs[0],s*.45);for(let i=0;i<G.length-1;i++)if(G[i].dur<=.25&&G[i+1].dur<=.25)g.fillRect(xs[i]+o,e+(dir<0?s*.7:-s*1.15),xs[i+1]-xs[i],s*.45);g.globalAlpha=fd}}
+ const cw=5.4*s;
+ g.fillStyle=COL.ink;g.textAlign='left';g.font=4*s+'px "Noto Music","Apple Symbols",serif';if(tr){g.fillText('\u{1D11E}',s*.5,yT-s*.02)}if(ba){g.fillText('\u{1D122}',s*.5,yB-s*.02)}
+ g.textAlign='center';g.font='900 '+2.3*s+'px Figtree,sans-serif';if(!k){const sg=P.L.b==1.5?[3,8]:[P.L.b,4];for(const y of[...(tr?[yT]:[]),...(ba?[yB]:[])]){g.fillText(sg[0],cw-s*.9,y-2.15*s);g.fillText(sg[1],cw-s*.9,y-.15*s)}}g.globalAlpha=1}
 function hitOf(n,p){for(const s of P.steps)if(s.t==n.t)for(const q of s.ns)if(q.p===p)return q.hit;return 0}
 
 /* ---------- Boucle ---------- */
@@ -407,7 +413,7 @@ $('hands').onchange=()=>{setup(P.L);stopRun()};$('demo').onclick=()=>P.demo&&P.r
 const barAt=p=>{const k=P.L.pick||0;return Math.max(0,Math.floor((p-k+1e-6)/P.L.b))*P.L.b+k};
 $('prevB').onclick=()=>{if(!P.run)return;P.dirty=true;const c=P.mode=='wait'&&!P.demo?(P.steps[P.i]?.t??P.end):P.pos,b=barAt(c),to=c-b<.6?Math.max(0,b-P.L.b):b;reset(to);P.pos=to-.4};
 $('loop').onclick=()=>{if(P.loop)P.loop=null;else{const a=barAt(P.run?(P.mode=='wait'&&!P.demo?P.steps[P.i]?.t??0:P.pos):0);P.loop=[a,Math.min(P.end,a+2*P.L.b)];P.dirty=true}$('loop').setAttribute('aria-pressed',!!P.loop);kick()};
-$('view').value=S.view;$('view').onchange=e=>{S.view=e.target.value;save();kick()};
+$('view').value=S.vue;$('view').onchange=e=>{S.vue=e.target.value;save();kick()};
 $('opt').onclick=()=>{const o=$('play').classList.toggle('o');$('opt').setAttribute('aria-expanded',o);kick()};
 $('names').onclick=()=>{S.names=!S.names;$('names').setAttribute('aria-pressed',S.names);save();kick()};$('names').setAttribute('aria-pressed',S.names);
 $('lat').value=S.lat;$('latV').textContent=S.lat+' ms';$('lat').oninput=e=>{S.lat=+e.target.value;$('latV').textContent=S.lat+' ms';save()};

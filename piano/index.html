@@ -75,6 +75,7 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 #start p{max-width:56ch}#start button.main{background:var(--sun);border-color:var(--sun);color:#15130c}
 #start .st{font-size:46px;color:var(--ink)}
 @media(max-height:560px){#tip{display:none}#kbPlay{height:110px}}
+@media(max-width:700px){#bar{flex-wrap:nowrap}#bar button,#ctl button,#ctl select{flex:none}#ctl{flex-wrap:nowrap;overflow-x:auto}#kbPlay{height:20vh}}
 @media(max-height:480px){#bar{padding:4px 12px;flex-wrap:nowrap}#bar button,#ctl button,#ctl select{min-height:40px;padding:4px 12px;flex:none}#bar h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#prog{height:4px}#ctl{flex-wrap:nowrap;overflow-x:auto;padding:4px 12px}#staffBox{min-height:100px}#kbPlay{height:27vh;min-height:78px;border-top-width:5px}#msg{top:2px;font-size:17px}#start{gap:8px;padding:6px}#start .st{font-size:32px}}
 </style>
 <div id="bar"><button id="back" aria-label="Retour aux leçons">Retour</button><h2 id="ttl"></h2><button id="src">Connecter</button></div>
@@ -83,8 +84,9 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 <div id="staffBox"><canvas id="staff" aria-label="Partition"></canvas><div id="msg" role="status"></div>
 <div id="start"><div class="st" id="resSt" hidden></div><h2 id="stT"></h2><p id="stP"></p><div class="row" id="stB" style="justify-content:center"></div></div></div>
 <div id="ctl">
+<select id="view" aria-label="Affichage"><option value="easy">Vue facile</option><option value="staff">Partition</option></select>
 <button id="mWait" aria-pressed="true">M’attendre</button><button id="mTempo" aria-pressed="false">En rythme</button>
-<select id="speed" aria-label="Vitesse"><option value=".5">50 %</option><option value=".7">70 %</option><option value=".85">85 %</option><option value="1" selected>100 %</option></select>
+<select id="speed" aria-label="Vitesse"><option value=".5">50 %</option><option value=".7" selected>70 %</option><option value=".85">85 %</option><option value="1">100 %</option></select>
 <select id="hands" aria-label="Mains"><option value="RL">Deux mains</option><option value="R">Main droite</option><option value="L">Main gauche</option></select>
 <button id="demo">Écouter</button><button id="prevB">Mesure préc.</button><button id="loop" aria-pressed="false">Boucler 2 mesures</button><button id="names" aria-pressed="true">Noms</button>
 </div>
@@ -170,7 +172,7 @@ const MN=[0,0,1,1,2,3,3,4,4,5,5,6];
 function mName(m){const b=[1,3,6,8,10].includes(m%12);return(S.nom=='en'?EN:FR)[MN[m%12]]+(b?'♯':'')}
 
 /* ---------- Sauvegarde ---------- */
-const KEY='monpiano1',S={nom:'fr',lat:110,names:true,best:{},days:{}};
+const KEY='monpiano1',S={view:'easy',nom:'fr',lat:110,names:true,best:{},days:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 function day(d=new Date()){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 let ref=null,busy=Promise.resolve();
@@ -270,7 +272,7 @@ function setup(L){const R=parse(L.r,'R',L),G=parse(L.l,'L',L),h=$('hands').value
  const by=new Map(),auto=[];for(const n of[...R,...G]){if(n.rest)continue;n.st=0;if(!sel.includes(n.hand)){n.ghost=1;auto.push(n);continue}const k=n.t.toFixed(3);if(!by.has(k))by.set(k,{t:n.t,ns:[]});for(const p of n.ns)by.get(k).ns.push({m:p.m,p,n,hit:0})}
  const steps=[...by.values()].sort((a,b)=>a.t-b.t),ms=[...R,...G].flatMap(n=>n.ns.map(p=>p.m));let lo=Math.min(...ms),hi=Math.max(...ms);lo-=lo%12;hi+=11-hi%12;if(hi-lo<20)lo>=60?lo-=12:hi+=12;
  const min=Math.min(...[...R,...G].map(n=>n.dur));
- P={L,R,G,steps,auto,lo,hi,end:Math.max(R.end||0,G.end||0),i:0,pos:-1,run:false,demo:false,err:0,hit:0,tot:steps.reduce((a,s)=>a+s.ns.length,0),mode:P?.mode||'wait',ppb:min<=.25?13:min<=.5?8.5:7,loop:null,poly:(sel=='RL'&&!!(L.r&&L.l))||steps.some(s=>s.ns.length>1),t0:now()};
+ P={L,R,G,steps,auto,lo,hi,end:Math.max(R.end||0,G.end||0),i:0,pos:-1,run:false,demo:false,err:0,hit:0,tot:steps.reduce((a,s)=>a+s.ns.length,0),mode:P?.mode||'wait',min,loop:null,poly:(sel=='RL'&&!!(L.r&&L.l))||steps.some(s=>s.ns.length>1),t0:now()};
  $('loop').setAttribute('aria-pressed',false);beam(R);beam(G);kick()}
 function reset(from=0){P.i=P.steps.findIndex(s=>s.t>=from-1e-6);if(P.i<0)P.i=0;for(const s of P.steps)if(s.t>=from-1e-6)for(const n of s.ns){n.hit=0;n.n.st=0}
  P.beat=null;P.played=new Set();P.last=now()}
@@ -282,7 +284,7 @@ function say(t,c){$('msg').textContent=t;$('msg').style.color=c?'var(--'+c+')':'
 const spb=()=>60/(P.L.bpm*+$('speed').value);
 function judge(m,src){if(!P?.run||P.demo)return;const t=now();
  if(P.mode=='wait'){const s=P.steps[P.i];if(!s)return;const n=s.ns.find(n=>n.m==m&&!n.hit);
-  if(n){mark(n,1);flash.set(m,{t,c:'on'});if(s.ns.every(n=>n.hit)){const p=P.i++;if(P.loop&&(P.i>=P.steps.length||P.steps[P.i].t>=P.loop[1]-1e-6))reset(P.loop[0]);else if(P.i>=P.steps.length)setTimeout(finish,500);say(P.i-p==1?'Bien !':'','ok')}}
+  if(n){mark(n,1);flash.set(m,{t,c:'on'});if(s.ns.every(n=>n.hit)){const p=P.i++;if(P.loop&&(P.i>=P.steps.length||P.steps[P.i].t>=P.loop[1]-1e-6))reset(P.loop[0]);else if(P.i>=P.steps.length)setTimeout(finish,500);say('')}}
   else if(!s.ns.some(n=>n.m==m)&&!(src=='mic'&&P.steps[P.i-1]?.ns.some(n=>n.m==m)))wrong(m,s.ns.some(n=>n.m%12==m%12)?'Bonne note, autre octave':'')}
  else{const pos=P.pos-(src=='mic'?S.lat/1000/spb():0),w=.32/spb();let b=null,bd=w;
   for(const s of P.steps){const d=Math.abs(s.t-pos);if(d<bd){const n=s.ns.find(n=>n.m==m&&!n.hit);if(n){b=n;bd=d;b._d=pos-s.t}}}
@@ -305,18 +307,33 @@ function panel(t,p,bs,st){$('stT').textContent=t;$('stP').textContent=p;$('stP')
 /* ---------- Partition ---------- */
 function beam(A){A.groups=[];let g=[];const flush=()=>{if(g.length>1){A.groups.push(g);g.forEach(n=>n.bm=1)}g=[]};
  for(const n of A){const ok=!n.rest&&n.dur<=.5;if(!ok){flush();continue}if(g.length&&Math.floor(n.t+1e-6)!=Math.floor(g[0].t+1e-6))flush();g.push(n)}flush()}
+function page(use){const L=P.L,pk=L.pick||0,b=L.b,need=Math.max(60,44/P.min),u=b<2?.5:1;let n=Math.floor(use/(b*need));n=Math.max(1,Math.min(n,Math.floor(8/b)||1,b<2?4:2));
+ const now_=P.run&&P.mode=='wait'&&!P.demo?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos,P.end-.01)),k=Math.max(0,Math.floor((now_-pk+1e-6)/(n*b))),st=k?pk+k*n*b:0,en=pk+(k+1)*n*b,more=en<P.end-1e-6?u:0;
+ return{st,en,more,cur:now_,ppb:use/(en-st+(more||.15))}}
+function draw(){S.view=='staff'?drawStaff():drawEasy()}
+function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);const G=page(w-28),X=t=>14+(t-G.st)*G.ppb,rows=[[P.R,'R'],[P.G,'L']].filter(r=>r[0].length),lh=(h-12)/rows.length,u=P.L.b<2?.5:1,live=P.run&&(P.mode=='tempo'||P.demo);
+ for(let t=G.st;t<=G.en+1e-6;t+=u){const bar=Math.abs((t-(P.L.pick||0))/P.L.b%1)<1e-6;g.fillStyle=bar?COL.soft:COL.line;g.fillRect(X(t)-1,6,bar?2:1,h-12)}
+ if(P.loop){g.fillStyle='#ffd02e33';g.fillRect(X(P.loop[0]),0,(P.loop[1]-P.loop[0])*G.ppb,h)}
+ rows.forEach(([A,H],ri)=>{const top=6+ri*lh,bh=Math.min(76,lh*(rows.length>1?.5:.36)),ds=A.flatMap(n=>n.ns.map(p=>p.d)),lo=Math.min(...ds),hi=Math.max(...ds),col0=H=='R'?COL.r:COL.l;
+  for(const n of A){if(n.rest||n.t<G.st-1e-6||n.t>=G.en+G.more-1e-6)continue;const x=X(n.t)+3,bw=Math.max(8,Math.min(n.dur,G.en+G.more-n.t)*G.ppb-6),c=n.ns.length,ch=c>1?Math.min(bh,(lh-10)/c):bh;
+   [...n.ns].sort((a,b)=>b.d-a.d).forEach((p,i)=>{const y=c>1?top+(lh-ch*c)/2+i*ch:top+4+(lh-bh-8)*(hi>lo?1-(p.d-lo)/(hi-lo):.5),st=hitOf(n,p),on=P.run&&!n.ghost&&!st&&(live?P.pos>=n.t-.05&&P.pos<n.t+n.dur:Math.abs(n.t-G.cur)<1e-6),dem=P.demo&&P.run&&P.pos>=n.t&&P.pos<n.t+n.dur;
+    const cc=n.ghost?COL.soft:st==1?COL.ok:st==-1?COL.no:col0,full=on||dem||st,fade=n.t>=G.en-1e-6?.35:n.ghost?.5:1;
+    g.beginPath();g.roundRect(x,y+1.5,bw,ch-3,Math.min(14,ch/3,bw/2));g.fillStyle=cc;g.globalAlpha=fade*(full?1:.16);g.fill();g.globalAlpha=fade;if(on||dem){g.lineWidth=5;g.strokeStyle='#ffd02e';g.stroke()}
+    g.fillStyle=full?COL.bg:cc;g.textAlign='center';const fs=Math.min(34,ch*.5,bw*.4),fing=p.f&&ch>50&&fs>13;g.font='900 '+fs+'px Figtree,sans-serif';const mx=x+bw/2,my=y+ch/2+fs*.35;
+    if(S.names){g.fillText(nm(p),mx,fing?my-ch*.16:my);if(fing){g.font='700 '+Math.max(12,fs*.55)+'px Figtree,sans-serif';g.fillText('doigt '.repeat(bw>70?1:0)+p.f,mx,my+ch*.17)}}g.globalAlpha=1})}});
+ if(live&&P.pos>=G.st&&P.pos<=P.end){g.fillStyle=COL.ink;g.fillRect(X(P.pos)-1.5,0,3,h)}}
 function drawStaff(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
- const tr=!!P.L.r,ba=!!P.L.l,both=tr&&ba,s=Math.max(6,Math.min(15,h/(both?25:14))),hh=both?14*s:4*s,top=(h-hh)/2+(tr&&!ba?-s*.5:0),yT=top+4*s,yB=both?top+14*s:top+4*s;
- const ppb=P.ppb*s*1.15,cx=Math.max(8*s,Math.min(w*.24,260)),X=t=>cx+(t-P.pos)*ppb,Y=(d,hand)=>hand=='R'?yT-(d-30)*s/2:yB-(d-18)*s/2;
+ const tr=!!P.L.r,ba=!!P.L.l,both=tr&&ba,s=Math.max(6,Math.min(19,h/(both?22:13))),hh=both?14*s:4*s,top=(h-hh)/2+(tr&&!ba?-s*.5:0),yT=top+4*s,yB=both?top+14*s:top+4*s;
+ const cx=7.2*s,G_=page(w-cx-s),ppb=G_.ppb,live=P.run&&(P.mode=='tempo'||P.demo),X=t=>cx+(t-G_.st)*ppb,vis=t=>t>=G_.st-1e-6&&t<G_.en+G_.more-1e-6,Y=(d,hand)=>hand=='R'?yT-(d-30)*s/2:yB-(d-18)*s/2;
  g.strokeStyle=COL.soft;g.lineWidth=1;const lines=y=>{for(let i=0;i<5;i++){g.beginPath();g.moveTo(0,y-i*s);g.lineTo(w,y-i*s);g.stroke()}};if(tr)lines(yT);if(ba)lines(yB);
- const y0=tr?yT-4*s:yB-4*s,y1=ba?yB:yT,pk=P.L.pick||0;
- for(let t=pk;t<=P.end+1e-6;t+=P.L.b){const x=X(t)-s*1.3;if(x<0||x>w)continue;g.lineWidth=t>=P.end-1e-6?4:1.2;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke()}
+const y0=tr?yT-4*s:yB-4*s,y1=ba?yB:yT,pk=P.L.pick||0;
+ for(let t=pk;t<=P.end+1e-6;t+=P.L.b){const x=X(t)-s*1.3;if(t<=G_.st+1e-6||t>G_.en+1e-6)continue;g.lineWidth=t>=P.end-1e-6?4:1.2;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke()}
  if(P.loop){g.fillStyle='#ffd02e33';g.fillRect(X(P.loop[0])-s*1.3,0,(P.loop[1]-P.loop[0])*ppb,h)}
- g.fillStyle='#ffd02e';g.globalAlpha=.55;g.beginPath();g.roundRect(cx-s*1.1,y0-3*s,s*2.2,y1-y0+6*s,s);g.fill();g.globalAlpha=1;
+ g.fillStyle='#ffd02e';g.globalAlpha=.55;g.beginPath();g.roundRect(X(live?P.pos:G_.cur)-s*(live?.3:1.2),y0-3*s,s*(live?.6:2.4),y1-y0+6*s,s*.3);if(P.run)g.fill();g.globalAlpha=1;
  for(const A of[P.R,P.G]){const H=A===P.R?'R':'L',base=H=='R'?34:22,yb=H=='R'?yT:yB,col0=H=='R'?COL.r:COL.l;
   const colOf=(n,p)=>n.ghost?COL.soft:p.st==1&&hitOf(n,p)==1?COL.ok:hitOf(n,p)==-1?COL.no:col0;
   const dirOf=ns=>{const d=ns.flatMap(n=>n.ns.map(p=>p.d));return d.reduce((a,b)=>a+b,0)/d.length<base?-1:1};
-  for(const n of A){const x=X(n.t);if(x<-60||x>w+60)continue;
+  for(const n of A){const x=X(n.t);if(!vis(n.t))continue;
    if(n.rest){g.fillStyle=COL.soft;g.textAlign='center';g.font=4*s+'px "Noto Music","Apple Symbols",serif';const full=n.dur>=P.L.b;
     if(full||n.dur==2){g.fillRect(x-s*.7,full?yb-3*s:yb-2.5*s,s*1.4,s*.5)}else g.fillText(n.dur>=1?'\u{1D13D}':n.dur>=.5?'\u{1D13E}':'\u{1D13F}',x,yb-s*.9);continue}
    const ys=n.ns.map(p=>Y(p.d,H)),dir=n.dir||dirOf([n]);g.globalAlpha=n.ghost?.45:1;
@@ -331,9 +348,10 @@ function drawStaff(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w
     for(let k=0;k<(n.dur<=.25?2:n.dur<=.5?1:0);k++){g.lineWidth=s*.25;g.beginPath();g.moveTo(sx,e-dir*k*s*.8);g.quadraticCurveTo(sx+s*.9,e-dir*(k*s*.8+s*.7),sx+s*.7,e-dir*(k*s*.8+s*1.6));g.stroke()}}
    if(S.names){g.fillStyle=COL.ink;g.textAlign='center';g.font='700 '+Math.max(11,s*(n.dur<=.25?.95:1.1))+'px Figtree,sans-serif';const ly=H=='R'?yT+(both?3.6:4.4)*s:yB+4*s;if(n.ns.length==1)g.fillText(nm(n.ns[0]),x,ly);else g.fillText(n.ns.map(nm).join(' '),x,ly)}
    g.globalAlpha=1}
-  for(const G of A.groups){const xs=G.map(n=>X(n.t));if(xs[xs.length-1]<-60||xs[0]>w+60)continue;const dir=dirOf(G),all=G.flatMap(n=>n.ns.map(p=>Y(p.d,H))),e=dir<0?Math.min(...all)-3.1*s:Math.max(...all)+3.1*s,o=-dir*s*.6;
+  for(const G of A.groups){const xs=G.map(n=>X(n.t));if(!vis(G[0].t))continue;const dir=dirOf(G),all=G.flatMap(n=>n.ns.map(p=>Y(p.d,H))),e=dir<0?Math.min(...all)-3.1*s:Math.max(...all)+3.1*s,o=-dir*s*.6;
    g.globalAlpha=G[0].ghost?.45:1;g.strokeStyle=g.fillStyle=G[0].ghost?COL.soft:col0;g.lineWidth=s*.14;G.forEach((n,i)=>{const q=n.ns.map(p=>Y(p.d,H));g.beginPath();g.moveTo(xs[i]+o,dir<0?Math.max(...q):Math.min(...q));g.lineTo(xs[i]+o,e);g.stroke()});
    g.fillRect(xs[0]+o,e-(dir<0?0:s*.45),xs[xs.length-1]-xs[0],s*.45);for(let i=0;i<G.length-1;i++)if(G[i].dur<=.25&&G[i+1].dur<=.25)g.fillRect(xs[i]+o,e+(dir<0?s*.7:-s*1.15),xs[i+1]-xs[i],s*.45);g.globalAlpha=1}}
+ if(G_.more){g.globalAlpha=.6;g.fillStyle=COL.bg;g.fillRect(X(G_.en)-s*1.1,0,w,h);g.globalAlpha=1}
  const cw=5*s;g.fillStyle=COL.bg;g.fillRect(0,0,cw,h);g.strokeStyle=COL.soft;g.lineWidth=1;const cl=y=>{for(let i=0;i<5;i++){g.beginPath();g.moveTo(0,y-i*s);g.lineTo(cw,y-i*s);g.stroke()}};
  g.fillStyle=COL.ink;g.textAlign='left';g.font=4*s+'px "Noto Music","Apple Symbols",serif';if(tr){cl(yT);g.fillText('\u{1D11E}',s*.5,yT-s*.02)}if(ba){cl(yB);g.fillText('\u{1D122}',s*.5,yB-s*.02)}
  g.textAlign='center';g.font='900 '+2.3*s+'px Figtree,sans-serif';const sg=P.L.b==1.5?[3,8]:[P.L.b,4];for(const y of[...(tr?[yT]:[]),...(ba?[yB]:[])]){g.fillText(sg[0],cw-s*.9,y-2.15*s);g.fillText(sg[1],cw-s*.9,y-.15*s)}}
@@ -345,7 +363,7 @@ function want(){if(!P?.run||P.demo||$('play').hidden)return[];if(P.mode=='wait')
  const pos=P.pos-S.lat/1000/spb(),w=.32/spb();return[...new Set(P.steps.filter(s=>Math.abs(s.t-pos)<w).flatMap(s=>s.ns.filter(n=>!n.hit).map(n=>n.m)))]}
 function frame(){raf=0;const t=now();
  if(mic&&t-lastEar>.03){lastEar=t;mic.an.getFloatTimeDomainData(buf);const pl=!$('play').hidden&&P?.run&&P.poly&&P.mode;if(t-lastTouch>1.5&&!(P?.demo&&P.run)){for(const m of ear.feed(buf,AC.sampleRate,t,want(),!!pl))noteOn(m,'mic')}if($('con').open)$('lvl').firstChild.style.width=Math.min(100,(ear.rms||0)*500)+'%'}
- if(!$('play').hidden&&P){if(P.run)step(t);drawStaff();
+ if(!$('play').hidden&&P){if(P.run)step(t);draw();
   const mk=new Map();if(P.run&&!P.demo&&P.mode=='wait')for(const n of P.steps[P.i]?.ns||[])!n.hit&&mk.set(n.m,{hand:n.n.hand,f:n.p.f});
   else if(P.run)for(const A of[P.R,P.G])for(const n of A)if(!n.rest&&(!n.ghost||P.demo)&&P.pos>=n.t-(P.demo?0:.5)&&P.pos<n.t+n.dur*.85)for(const p of n.ns)if(P.demo||!hitOf(n,p))mk.set(p.m,{hand:n.hand,f:p.f});
   drawKb($('kbPlay'),P.lo,P.hi,mk);$('prog').firstChild.style.width=100*(P.mode=='wait'&&!P.demo?P.i/P.steps.length:Math.max(0,P.pos/P.end))+'%'}
@@ -354,7 +372,7 @@ function frame(){raf=0;const t=now();
 function step(t){const dt=Math.min(.1,t-P.last);P.last=t;const quiet=!!mic&&!P.demo;
  if(P.mode=='wait'&&!P.demo){const g=P.steps[P.i]?P.steps[P.i].t:P.end;P.pos+=(g-P.pos)*(g<P.pos?1:Math.min(1,dt*9));
   if(!quiet)for(const n of P.auto)if(!P.played.has(n)&&n.t<=P.pos+.05){P.played.add(n);if(n.t>=P.pos-1)n.ns.forEach(p=>tone(p.m,n.dur*spb(),.1))}return}
- P.pos+=dt/spb();const u=P.L.b<2?.5:1,b=Math.floor((P.pos-(P.L.pick||0))/u+1e-6);if(b!==P.beat){P.beat=b;const k=P.L.b/u;if(!P.demo&&P.pos<P.end){if(!quiet)tick(((b%k)+k)%k==0);if(P.pos<-.01)say(String(Math.max(1,Math.ceil(-P.pos/u))))}}
+ P.pos+=dt/spb();const u=P.L.b<2?.5:1,b=Math.floor((P.pos-(P.L.pick||0))/u+1e-6);if(b!==P.beat){P.beat=b;const k=P.L.b/u;if(!P.demo&&P.pos<P.end){if(!quiet)tick(((b%k)+k)%k==0);if(P.pos<-.05)say(String(Math.max(1,Math.ceil(-P.pos/u-.05))));else if(/^\d+$/.test($('msg').textContent))say('')}}
  for(const n of P.demo?[...P.R,...P.G]:P.auto)if(!n.rest&&!P.played.has(n)&&P.pos>=n.t){P.played.add(n);if(!quiet&&P.pos-n.t<.5)n.ns.forEach(p=>tone(p.m,n.dur*spb(),P.demo?.2:.1))}
  if(!P.demo){const pos=P.pos-(mic?S.lat/1000/spb():0),w=.34/spb();for(const s of P.steps)if(s.t<pos-w)for(const n of s.ns)if(!n.hit)mark(n,0)}
  if(P.loop&&P.pos>=P.loop[1]){reset(P.loop[0]);P.pos=P.loop[0]-(P.demo?.3:P.L.b<2?1.5:2);return}
@@ -380,6 +398,7 @@ $('hands').onchange=()=>{setup(P.L);stopRun()};$('demo').onclick=()=>P.demo&&P.r
 const barAt=p=>{const k=P.L.pick||0;return Math.max(0,Math.floor((p-k+1e-6)/P.L.b))*P.L.b+k};
 $('prevB').onclick=()=>{if(!P.run)return;P.dirty=true;const c=P.mode=='wait'&&!P.demo?(P.steps[P.i]?.t??P.end):P.pos,b=barAt(c),to=c-b<.6?Math.max(0,b-P.L.b):b;reset(to);P.pos=to-.4};
 $('loop').onclick=()=>{if(P.loop)P.loop=null;else{const a=barAt(P.run?(P.mode=='wait'&&!P.demo?P.steps[P.i]?.t??0:P.pos):0);P.loop=[a,Math.min(P.end,a+2*P.L.b)];P.dirty=true}$('loop').setAttribute('aria-pressed',!!P.loop);kick()};
+$('view').value=S.view;$('view').onchange=e=>{S.view=e.target.value;save();kick()};
 $('names').onclick=()=>{S.names=!S.names;$('names').setAttribute('aria-pressed',S.names);save();kick()};$('names').setAttribute('aria-pressed',S.names);
 $('lat').value=S.lat;$('latV').textContent=S.lat+' ms';$('lat').oninput=e=>{S.lat=+e.target.value;$('latV').textContent=S.lat+' ms';save()};
 $('nom').value=S.nom;$('nom').onchange=e=>{S.nom=e.target.value;save();kick()};

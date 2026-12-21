@@ -76,9 +76,9 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 #start .st{font-size:46px;color:var(--ink)}
 @media(max-height:560px){#tip{display:none}#kbPlay{height:110px}}
 @media(max-width:700px){#bar{flex-wrap:nowrap}#bar button,#ctl button,#ctl select{flex:none}#ctl{flex-wrap:nowrap;overflow-x:auto}#kbPlay{height:20vh}}
-@media(max-height:480px){#bar{padding:4px 12px;flex-wrap:nowrap}#bar button,#ctl button,#ctl select{min-height:40px;padding:4px 12px;flex:none}#bar h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#prog{height:4px}#ctl{flex-wrap:nowrap;overflow-x:auto;padding:4px 12px}#staffBox{min-height:100px}#kbPlay{height:27vh;min-height:78px;border-top-width:5px}#msg{top:2px;font-size:17px}#start{gap:8px;padding:6px}#start .st{font-size:32px}}
+@media(max-height:480px){#bar{padding:4px 12px;flex-wrap:nowrap}#bar button,#ctl button,#ctl select{min-height:40px;padding:4px 12px;flex:none}#bar h2{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#prog{height:4px}#ctl{flex-wrap:nowrap;overflow-x:auto;padding:4px 12px}#staffBox{min-height:100px}#play:not(.o) #ctl{display:none}#opt[hidden]{display:block!important}#kbPlay{height:23vh;min-height:74px;border-top-width:5px}#msg{top:2px;font-size:17px}#start{gap:8px;padding:6px}#start .st{font-size:32px}}
 </style>
-<div id="bar"><button id="back" aria-label="Retour aux leçons">Retour</button><h2 id="ttl"></h2><button id="src">Connecter</button></div>
+<div id="bar"><button id="back" aria-label="Retour aux leçons">Retour</button><h2 id="ttl"></h2><button id="opt" aria-expanded="false" hidden>Options</button><button id="src">Connecter</button></div>
 <div id="prog"><i></i></div>
 <p id="tip"></p>
 <div id="staffBox"><canvas id="staff" aria-label="Partition"></canvas><div id="msg" role="status"></div>
@@ -86,7 +86,7 @@ canvas{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-
 <div id="ctl">
 <select id="view" aria-label="Affichage"><option value="easy">Vue facile</option><option value="staff">Partition</option></select>
 <button id="mWait" aria-pressed="true">M’attendre</button><button id="mTempo" aria-pressed="false">En rythme</button>
-<select id="speed" aria-label="Vitesse"><option value=".5">50 %</option><option value=".7" selected>70 %</option><option value=".85">85 %</option><option value="1">100 %</option></select>
+<select id="speed" aria-label="Vitesse"><option value=".3">30 %</option><option value=".5" selected>50 %</option><option value=".7">70 %</option><option value=".85">85 %</option><option value="1">100 %</option></select>
 <select id="hands" aria-label="Mains"><option value="RL">Deux mains</option><option value="R">Main droite</option><option value="L">Main gauche</option></select>
 <button id="demo">Écouter</button><button id="prevB">Mesure préc.</button><button id="loop" aria-pressed="false">Boucler 2 mesures</button><button id="names" aria-pressed="true">Noms</button>
 </div>
@@ -311,17 +311,26 @@ function page(use){const L=P.L,pk=L.pick||0,b=L.b,need=Math.max(60,44/P.min),u=b
  const now_=P.run&&P.mode=='wait'&&!P.demo?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos,P.end-.01)),k=Math.max(0,Math.floor((now_-pk+1e-6)/(n*b))),st=k?pk+k*n*b:0,en=pk+(k+1)*n*b,more=en<P.end-1e-6?u:0;
  return{st,en,more,cur:now_,ppb:use/(en-st+(more||.15))}}
 function draw(){S.view=='staff'?drawStaff():drawEasy()}
-function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);const G=page(w-28),X=t=>14+(t-G.st)*G.ppb,rows=[[P.R,'R'],[P.G,'L']].filter(r=>r[0].length),lh=(h-12)/rows.length,u=P.L.b<2?.5:1,live=P.run&&(P.mode=='tempo'||P.demo);
- for(let t=G.st;t<=G.en+1e-6;t+=u){const bar=Math.abs((t-(P.L.pick||0))/P.L.b%1)<1e-6;g.fillStyle=bar?COL.soft:COL.line;g.fillRect(X(t)-1,6,bar?2:1,h-12)}
- if(P.loop){g.fillStyle='#ffd02e33';g.fillRect(X(P.loop[0]),0,(P.loop[1]-P.loop[0])*G.ppb,h)}
- rows.forEach(([A,H],ri)=>{const top=6+ri*lh,bh=Math.min(76,lh*(rows.length>1?.5:.36)),ds=A.flatMap(n=>n.ns.map(p=>p.d)),lo=Math.min(...ds),hi=Math.max(...ds),col0=H=='R'?COL.r:COL.l;
-  for(const n of A){if(n.rest||n.t<G.st-1e-6||n.t>=G.en+G.more-1e-6)continue;const x=X(n.t)+3,bw=Math.max(8,Math.min(n.dur,G.en+G.more-n.t)*G.ppb-6),c=n.ns.length,ch=c>1?Math.min(bh,(lh-10)/c):bh;
-   [...n.ns].sort((a,b)=>b.d-a.d).forEach((p,i)=>{const y=c>1?top+(lh-ch*c)/2+i*ch:top+4+(lh-bh-8)*(hi>lo?1-(p.d-lo)/(hi-lo):.5),st=hitOf(n,p),on=P.run&&!n.ghost&&!st&&(live?P.pos>=n.t-.05&&P.pos<n.t+n.dur:Math.abs(n.t-G.cur)<1e-6),dem=P.demo&&P.run&&P.pos>=n.t&&P.pos<n.t+n.dur;
-    const cc=n.ghost?COL.soft:st==1?COL.ok:st==-1?COL.no:col0,full=on||dem||st,fade=n.t>=G.en-1e-6?.35:n.ghost?.5:1;
-    g.beginPath();g.roundRect(x,y+1.5,bw,ch-3,Math.min(14,ch/3,bw/2));g.fillStyle=cc;g.globalAlpha=fade*(full?1:.16);g.fill();g.globalAlpha=fade;if(on||dem){g.lineWidth=5;g.strokeStyle='#ffd02e';g.stroke()}
-    g.fillStyle=full?COL.bg:cc;g.textAlign='center';const fs=Math.min(34,ch*.5,bw*.4),fing=p.f&&ch>50&&fs>13;g.font='900 '+fs+'px Figtree,sans-serif';const mx=x+bw/2,my=y+ch/2+fs*.35;
-    if(S.names){g.fillText(nm(p),mx,fing?my-ch*.16:my);if(fing){g.font='700 '+Math.max(12,fs*.55)+'px Figtree,sans-serif';g.fillText('doigt '.repeat(bw>70?1:0)+p.f,mx,my+ch*.17)}}g.globalAlpha=1})}});
- if(live&&P.pos>=G.st&&P.pos<=P.end){g.fillStyle=COL.ink;g.fillRect(X(P.pos)-1.5,0,3,h)}}
+/* Vue facile : lignes fixes. La ligne terminée est remplacée par la suivante, jamais celle qu'on joue. */
+function drawEasy(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
+ const pk=P.L.pick||0,b=P.L.b,u=b<2?.5:1,use=w-24,need=Math.max(46,34/P.min),rows=[[P.R,'R'],[P.G,'L']].filter(r=>r[0].length),live=P.run&&(P.mode=='tempo'||P.demo);
+ let n=Math.min(Math.floor(use/(b*need)),Math.floor(8/b));if(n<1)n=b==4&&use<b*need*.75?.5:1;
+ const len=n*b,ppb=use/(len+pk),cur=P.run&&!live?(P.steps[P.i]||P.steps[P.steps.length-1]).t:Math.max(0,Math.min(P.pos+1e-4,P.end-.01)),lineOf=t=>Math.max(0,Math.floor((t-pk+1e-6)/len)),q=lineOf(cur),S_=h/rows.length>240?3:2,sh=h/S_;
+ let bs=-1,be=0;const T=P.times||(P.times=[...new Set([...P.R,...P.G].filter(n=>!n.rest).map(n=>n.t))].sort((x,y)=>x-y));
+ if(P.run&&(!live||P.pos>=-.02)){for(let i=0;i<T.length;i++)if(T[i]<=cur+1e-3){bs=T[i];be=T[i+1]??P.end}if(!live)be=P.steps[P.i+1]?.t??P.end;be=Math.min(be,bs+1)}
+ for(let k=q;k<q+S_;k++){const st=k?pk+k*len:0,en=Math.min(P.end,pk+(k+1)*len);if(st>=P.end-1e-6)continue;
+  const y0=(k%S_)*sh+4,H0=sh-8,X=t=>12+(t-st+(k?pk:0))*ppb,act=k==q;
+  g.fillStyle=COL.line;g.globalAlpha=act?.55:.25;g.beginPath();g.roundRect(X(st)-6,y0,(en-st)*ppb+12,H0,12);g.fill();g.globalAlpha=1;
+  if(P.loop){const a=Math.max(st,P.loop[0]),z=Math.min(en,P.loop[1]);if(z>a){g.fillStyle='#ffd02e33';g.fillRect(X(a),y0,(z-a)*ppb,H0)}}
+  if(bs>=st-1e-6&&bs<en-1e-6){g.fillStyle='#ffd02e';g.beginPath();g.roundRect(X(bs)-1,y0,(Math.min(be,en)-bs)*ppb+2,H0,10);g.fill()}
+  for(let t=k?st+b:pk||b;t<en-1e-6;t+=b){g.fillStyle=COL.soft;g.fillRect(X(t)-.75,y0+4,1.5,H0-8)}
+  const lh=H0/rows.length;rows.forEach(([A,H],ri)=>{const top=y0+ri*lh+3,L=lh-6,bh=Math.min(66,L*(L<60?.72:.58)),ds=A.flatMap(n=>n.ns.map(p=>p.d)),lo=Math.min(...ds),hi=Math.max(...ds),col0=H=='R'?COL.r:COL.l;
+   for(const n of A){if(n.rest||n.t<st-1e-6||n.t>=en-1e-6)continue;const x=X(n.t)+2.5,bw=Math.max(8,Math.min(n.dur,en-n.t)*ppb-5),c=n.ns.length,one=c>1&&L/c<21,N=[...n.ns].sort((a,b)=>b.d-a.d),cells=one?[N.reverse()]:N.map(p=>[p]),ch=c>1&&!one?Math.min(bh,L/c):bh;
+    cells.forEach((ps,i)=>{const p=ps[0],y=c>1?top+(L-ch*cells.length)/2+i*ch:top+(L-bh)*(hi>lo?1-(p.d-lo)/(hi-lo):.5),hs=ps.map(p=>hitOf(n,p)),sg=hs.every(v=>v==1)?1:hs.includes(-1)?-1:0,on=Math.abs(n.t-bs)<1e-6&&!sg&&!n.ghost||P.demo&&P.run&&P.pos>=n.t&&P.pos<n.t+n.dur;
+     const cc=n.ghost?COL.soft:sg==1?COL.ok:sg==-1?COL.no:col0,full=on||sg,fade=n.ghost?.5:act||sg?1:.6;
+     g.globalAlpha=fade;g.beginPath();g.roundRect(x,y+1,bw,ch-2,Math.min(12,ch/3,bw/2));g.fillStyle=full?cc:COL.bg;g.fill();if(!full){g.lineWidth=1.5;g.strokeStyle=cc;g.stroke()}
+     if(S.names){const tx=ps.map(nm).join(' ');let fs=Math.min(28,ch*.6,one?99:bw*.42);const F=v=>g.font='900 '+v+'px Figtree,sans-serif';F(fs);const tw=g.measureText(tx).width;if(tw>bw-4)F(fs*=(bw-4)/tw);const f=!one&&p.f&&ch>44&&fs>13;g.fillStyle=full?COL.bg:cc;g.textAlign='center';g.fillText(tx,x+bw/2,y+ch/2+fs*.35-(f?ch*.14:0));if(f){g.font='700 13px Figtree,sans-serif';g.fillText((bw>70?'doigt ':'')+p.f,x+bw/2,y+ch*.86)}}
+     g.globalAlpha=1})}})}}
 function drawStaff(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,w,h);
  const tr=!!P.L.r,ba=!!P.L.l,both=tr&&ba,s=Math.max(6,Math.min(19,h/(both?22:13))),hh=both?14*s:4*s,top=(h-hh)/2+(tr&&!ba?-s*.5:0),yT=top+4*s,yB=both?top+14*s:top+4*s;
  const cx=7.2*s,G_=page(w-cx-s),ppb=G_.ppb,live=P.run&&(P.mode=='tempo'||P.demo),X=t=>cx+(t-G_.st)*ppb,vis=t=>t>=G_.st-1e-6&&t<G_.en+G_.more-1e-6,Y=(d,hand)=>hand=='R'?yT-(d-30)*s/2:yB-(d-18)*s/2;
@@ -399,6 +408,7 @@ const barAt=p=>{const k=P.L.pick||0;return Math.max(0,Math.floor((p-k+1e-6)/P.L.
 $('prevB').onclick=()=>{if(!P.run)return;P.dirty=true;const c=P.mode=='wait'&&!P.demo?(P.steps[P.i]?.t??P.end):P.pos,b=barAt(c),to=c-b<.6?Math.max(0,b-P.L.b):b;reset(to);P.pos=to-.4};
 $('loop').onclick=()=>{if(P.loop)P.loop=null;else{const a=barAt(P.run?(P.mode=='wait'&&!P.demo?P.steps[P.i]?.t??0:P.pos):0);P.loop=[a,Math.min(P.end,a+2*P.L.b)];P.dirty=true}$('loop').setAttribute('aria-pressed',!!P.loop);kick()};
 $('view').value=S.view;$('view').onchange=e=>{S.view=e.target.value;save();kick()};
+$('opt').onclick=()=>{const o=$('play').classList.toggle('o');$('opt').setAttribute('aria-expanded',o);kick()};
 $('names').onclick=()=>{S.names=!S.names;$('names').setAttribute('aria-pressed',S.names);save();kick()};$('names').setAttribute('aria-pressed',S.names);
 $('lat').value=S.lat;$('latV').textContent=S.lat+' ms';$('lat').oninput=e=>{S.lat=+e.target.value;$('latV').textContent=S.lat+' ms';save()};
 $('nom').value=S.nom;$('nom').onchange=e=>{S.nom=e.target.value;save();kick()};

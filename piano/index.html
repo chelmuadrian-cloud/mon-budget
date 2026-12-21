@@ -135,6 +135,7 @@ label{display:grid;gap:4px;margin-top:10px}input[type=range].s{width:100%;height
 <h3>Réglages</h3>
 <label>Son des écoutes et de l’accompagnement<select id="outS"><option value="piano">Sur mon piano, s’il est branché</option><option value="tel">Sur cet appareil</option></select></label>
 <label>Décalage du son <span id="audV"></span><input class="s" type="range" id="aud" min="-100" max="300" step="10"></label>
+<div class="row"><button id="cal">Tester le décalage</button><span id="calL" style="width:44px;height:44px;border-radius:50%;background:var(--sun);opacity:.15"></span></div><p style="font-size:15px;margin-top:8px">L’éclair et le clic doivent tomber ensemble. Si le clic arrive après l’éclair, augmente le décalage.</p>
 <label>Compensation du micro <span id="latV"></span><input class="s" type="range" id="lat" min="0" max="300" step="10"></label>
 <label>Noms des notes<select id="nom"><option value="fr">Do Ré Mi</option><option value="en">C D E</option></select></label>
 <div class="row" style="margin-top:18px"><button class="main" id="conX" style="border-color:currentColor">Fermer</button></div></dialog>
@@ -459,6 +460,7 @@ function setup(L,sc){const d=sc(),h=$('hands').value,sel=d.R.length&&d.G.length?
  const on=[...new Set(all.filter(n=>!n.rest&&!n.g).map(n=>Math.round(n.t*960)/960))].sort((a,b)=>a-b),gaps=on.slice(1).map((x,i)=>x-on[i]).sort((a,b)=>a-b),bp=[...d.tempo.map(x=>x[1])].sort((a,b)=>a-b);
  P={L,sc,...d,steps,lo,hi,sel,auto:auto.sort((a,b)=>a.t-b.t),every:all.filter(n=>!n.rest).sort((a,b)=>a.t-b.t),i:0,j:0,e:0,pos:0,run:false,demo:false,err:0,hit:0,tot:steps.reduce((a,s)=>a+s.ns.length,0),mode:P?.mode||MODE,loop:null,t0:now(),
   gap:gaps.length?gaps[Math.floor(gaps.length*(d.full?.12:0))]:1,med:bp[bp.length>>1],accT:new Set(all.filter(n=>n.ns.some(p=>p.a!=null)).map(n=>Math.round(n.t*960))),poly:(sel=='RL'&&d.R.length&&d.G.length)||steps.some(s=>s.ns.length>1),maxK:Math.max(...d.keys.map(k=>Math.abs(k[1]))),chord:all.some(n=>n.ns.length>2&&n.u<=1)};
+ const ons=f=>[...new Set(all.filter(f).map(n=>n.t))].sort((a,b)=>a-b);P.onAll=ons(n=>!n.rest&&!n.g&&n.ns.some(p=>!p.e));P.onMe=steps.map(s=>s.t);
  P.pos=steps[0].t-lead(steps[0].t,3.2);extent();
  $('seek').max=P.bars.length-1;$('seek').value=0;$('loop').value=0;kick()}
 let MODE='wait';
@@ -526,13 +528,16 @@ function drawScroll(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,
  const tr=P.R.length>0,ba=P.G.length>0,both=tr&&ba,s=Math.max(5.5,Math.min(both?16:19,h/P.units,w/24)),px=P.full?2.3:3.2,want=Math.max(P.chord&&!P.full?6.6:P.full?3.2:5,px/P.gap)*s,ppb=Math.max((P.full?1.5:2.3)*s/P.gap,Math.min(want,(P.full?230:210)/(P.med/60))),cw=(5.4+.85*P.maxK+(P.sig.some(x=>x[1]>9)?1.1:0))*s,cx=Math.max(cw+3.2*s,Math.min(w*.3,300)),
   y0=(h-P.units*s)/2,yT=y0+(P.top+4)*s,yB=both?yT+(P.gapY+4)*s:yT,pos=P.pos,X=t=>cx+(t-pos)*ppb,t0=pos-(cx-cw)/ppb-.6,t1=pos+(w-cx)/ppb+.6,yb={R:yT,L:yB},Y=(d,n)=>yb[n.hand]-(d-baseOf(n))*s/2,top=tr?yT-4*s:yB-4*s,bot=ba?yB:yT;
  // repère : posé sur la note à jouer, jamais à côté
- const cur=P.run&&P.mode=='wait'&&!P.demo?(P.steps[P.i]||P.steps[P.steps.length-1]).t:null,bx=cur==null?cx:P.intro?cx:Math.max(cw+1.5*s,Math.min(w-2*s,X(cur)));
+ const wait=P.run&&P.mode=='wait'&&!P.demo,cur=wait?(P.steps[P.i]||P.steps[P.steps.length-1]).t:null;let hot=cur,near=99;
+ if(P.run){const O=P.demo?P.onAll:P.onMe;let a=0,b=O.length;while(a<b){const m=a+b>>1;O[m]<=(wait?cur:pos)+EPS?a=m+1:b=m}if(!wait)hot=a?O[a-1]:null;if(hot!=null)near=Math.min(a>1?hot-O[a-2]:99,a<O.length?O[a]-hot:99)*ppb}
+ const bx=hot==null?-99:X(hot),bw=Math.max(1.7*s,Math.min(3*s,near*.94)),lit=hot!=null&&!(wait&&P.intro&&bx>w)&&bx>cw+s*.8;
  if(P.loop){g.fillStyle='#ffd02e30';g.fillRect(X(P.loop[0])-s*1.4,0,(P.loop[1]-P.loop[0])*ppb,h)}
- g.fillStyle='#ffd02e';g.globalAlpha=.8;g.beginPath();g.roundRect(bx-s*1.5,3,s*3,h-6,s*.7);g.fill();g.globalAlpha=.6;
+ if(lit){g.fillStyle='#ffd02e';g.beginPath();g.roundRect(bx-bw/2,3,bw,h-6,Math.min(s*.7,bw/3));g.fill()}
+ if(!wait||P.intro){g.fillStyle='#ffd02e';g.globalAlpha=P.run?.75:.4;g.fillRect(cx-1.25,3,2.5,h-6)}g.globalAlpha=.6;
  g.strokeStyle=COL.soft;g.lineWidth=1;const five=(q,a,b)=>{g.beginPath();for(let i=0;i<5;i++){g.moveTo(a,q-i*s);g.lineTo(b,q-i*s)}g.stroke()};if(tr)five(yT,0,w);if(ba)five(yB,0,w);g.globalAlpha=1;
  for(let k=Math.max(1,barI(t0));k<=P.bars.length;k++){const t=k<P.bars.length?P.bars[k]:P.end;if(t>t1)break;const x=X(t)-s*(P.accT.has(Math.round(t*960))?2.2:1.35);g.lineWidth=k==P.bars.length?4:1.2;g.beginPath();g.moveTo(x,top);g.lineTo(x,bot);g.stroke()}
  for(const A of[P.R,P.G])if(A.length){const H=A===P.R?'R':'L',col0=H=='R'?COL.r:COL.l,under=!P.full,lab=[];
-  const colOf=(n,p)=>n.ghost?COL.soft:hitOf(p)==1?COL.ok:hitOf(p)==-1?COL.no:col0,al=n=>n.ghost?.45:n.t<pos-.6?.4:1;
+  const isHot=n=>lit&&Math.abs(n.t-hot)<EPS,colOf=(n,p)=>isHot(n)?(hitOf(p)==1?'#0b6b43':hitOf(p)==-1?'#a80d25':H=='R'?'#1740b8':'#a83208'):n.ghost?COL.soft:hitOf(p)==1?COL.ok:hitOf(p)==-1?COL.no:col0,al=n=>isHot(n)?1:n.ghost?.45:n.t<pos-.05&&(hot==null||n.t<hot-EPS)?.4:1;
   for(let i=bis(A,t0);i<A.length&&A[i].t<t1;i++){const n=A[i],x=X(n.t);g.globalAlpha=al(n);
    if(n.rest){rest(g,n,x,s,yb[H]);continue}
    const z=n.g?.62:1,xx=n.g?x-1.1*s-n.gx*1.25*s:x,ys=n.ns.map(p=>Y(p.d,n)),b=baseOf(n)+4,avg=n.ns.reduce((a,p)=>a+p.d,0)/n.ns.length,dir=n.g?-1:n.b&&n.G?n.G.dir:n.dir||(avg<b?-1:1),y1=Math.min(...ys),y2=Math.max(...ys);let sh=0,ac=0,lastA=-99;
@@ -557,13 +562,13 @@ function drawScroll(){const[g,w,h]=fit($('staff'));if(!w)return;g.clearRect(0,0,
   g.globalAlpha=1;
   // noms
   if(lab.length){g.textAlign='center';let end=-99;const fs=Math.max(10.5,s*(P.full?1.05:1.15));g.font='700 '+fs+'px Figtree,sans-serif';
-   lab.forEach(([x,N,n,y2,dir],i)=>{const nxt=lab.find((q,k)=>k>i&&q[0]>x+1),room=nxt?nxt[0]-x:99;let tx=[...new Set(N.map(nm))].join(' ');if(P.full&&g.measureText(tx).width>room*1.6)tx=nm(H=='R'?N[N.length-1]:N[0]);const wd=g.measureText(tx).width;if(x-wd/2<end+2)return;end=x+wd/2;g.fillStyle=COL.ink;g.globalAlpha=al(n);
+   lab.forEach(([x,N,n,y2,dir],i)=>{const nxt=lab.find((q,k)=>k>i&&q[0]>x+1),room=nxt?nxt[0]-x:99;let tx=[...new Set(N.map(nm))].join(' ');if(P.full&&g.measureText(tx).width>room*1.6)tx=nm(H=='R'?N[N.length-1]:N[0]);const wd=g.measureText(tx).width;if(x-wd/2<end+2)return;end=x+wd/2;g.fillStyle=isHot(n)?'#15130c':COL.ink;g.globalAlpha=al(n);
     const ly=P.full?(H=='R'?y0+fs:y0+P.units*s-fs*.35):Math.max(H=='R'?yT+3.1*s:yB+2.2*s,y2+1.75*s,n.b&&n.G&&n.G.dir>0?Math.max(...n.G.flatMap(m=>m.ns.map(p=>Y(p.d,m))))+2.95*s+Math.max(9,1.2*s):0);g.fillText(tx,x,ly)});g.globalAlpha=1}
   for(const r of A.otta)if(r.t1>t0&&r.t<t1){const y=yb[H]-(r.h<0?-2.6:0)*s-(r.h>0?6.2*s:0);g.fillStyle=g.strokeStyle=COL.ink;g.font='italic 700 '+Math.max(10,s*1.1)+'px Figtree,sans-serif';g.textAlign='left';const a=Math.max(cw+s,X(r.t)-s);g.fillText(Math.abs(r.h)==2?'15ma':r.h>0?'8va':'8vb',a,y);g.setLineDash([4,4]);g.lineWidth=1;g.beginPath();g.moveTo(a+s*2.6,y-3);g.lineTo(X(r.t1)+s,y-3);g.stroke();g.setLineDash([])}
   for(const c of H=='R'?P.cR:P.cL)if(c[0]>EPS&&c[0]>t0&&c[0]<t1)clef(g,c[1],X(c[0])-s*2.9,yb[H],s*.72,s,COL.soft)}
  // clés, armure et mesure fixes à gauche
  g.fillStyle=COL.bg;g.fillRect(0,0,cw,h);const f=g.createLinearGradient(cw,0,cw+2*s,0);f.addColorStop(0,COL.bg);f.addColorStop(1,COL.bg.replace('rgb(','rgba(').replace(')',',0)'));g.fillStyle=f;g.fillRect(cw,0,2*s,h);g.strokeStyle=COL.soft;g.lineWidth=1;
- const tp=Math.max(0,cur==null?pos:cur),ks=at(P.keys,tp)[1],sg=sigAt(tp);for(const[H,c,q]of[['R',P.cR,yT],['L',P.cL,yB]]){if(H=='R'?!tr:!ba)continue;five(q,s*.3,cw);const k=at(c,tp)[1];clef(g,k,s*.4,q,s,s,COL.ink);
+ const tp=Math.max(0,hot==null?pos:hot),ks=at(P.keys,tp)[1],sg=sigAt(tp);for(const[H,c,q]of[['R',P.cR,yT],['L',P.cL,yB]]){if(H=='R'?!tr:!ba)continue;five(q,s*.3,cw);const k=at(c,tp)[1];clef(g,k,s*.4,q,s,s,COL.ink);
   g.textAlign='left';g.font='700 '+s*1.9+'px '+MF;(ks>0?SH:FL).slice(0,Math.abs(ks)).forEach((d,i)=>g.fillText(ks>0?'♯':'♭',s*(3.3+i*.85),q-(d-(k=='G'?30:32))*s/2+s*.6));
   g.textAlign='center';g.font='900 '+2.3*s+'px Figtree,sans-serif';const xx=cw-s*(P.sig.some(x=>x[1]>9)?1.5:1);g.fillText(sg[1],xx,q-2.15*s);g.fillText(sg[2],xx,q-.15*s)}}
 function clef(g,k,x,q,z,s,c){g.fillStyle=c;g.textAlign='left';g.font=4*z+'px '+MF;g.fillText(k=='G'?'\u{1D11E}':'\u{1D122}',x,k=='G'?q-(s-z):q-(s-z)*3)}
@@ -635,6 +640,8 @@ $('metro').onclick=()=>{S.metro=!S.metro;$('metro').setAttribute('aria-pressed',
 $('opt').onclick=()=>{const o=$('play').classList.toggle('o');$('opt').setAttribute('aria-expanded',o);kick()};
 $('names').onclick=()=>{S.names=!S.names;$('names').setAttribute('aria-pressed',S.names);save();kick()};$('names').setAttribute('aria-pressed',S.names);
 const rng=(id,v,k)=>{const f=()=>$(v).textContent=': '+S[k]+' ms';$(id).value=S[k];f();$(id).oninput=e=>{S[k]=+e.target.value;f();save()}};rng('lat','latV','lat');rng('aud','audV','aud');
+/* essai du décalage : un éclair et un clic qui doivent tomber ensemble */
+let calT=0;$('cal').onclick=()=>{const b=$('cal');if(calT){clearInterval(calT);calT=0;b.textContent='Tester le décalage';return}audio();b.textContent='Arrêter le test';let nxt=now()+.8;const L=$('calL');calT=setInterval(()=>{if(!$('con').open)return b.click();if(nxt-now()<.5){const at_=nxt;tick(true,at_-now()-olat());const f=()=>{if(now()>=at_-.008){L.style.opacity=1;setTimeout(()=>L.style.opacity=.15,110)}else requestAnimationFrame(f)};requestAnimationFrame(f);nxt+=.9}},40)};
 $('nom').value=S.nom;$('nom').onchange=e=>{S.nom=e.target.value;save();kick()};$('outS').value=S.out;$('outS').onchange=e=>{S.out=e.target.value;save()};
 /* ---------- Écran des cours ---------- */
 let C=null,cRun=null,cHush=0;
